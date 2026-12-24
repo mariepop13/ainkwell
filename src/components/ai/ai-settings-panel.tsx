@@ -29,6 +29,19 @@ export function AiSettingsPanel({ service }: Props): ReactElement {
     };
   }, [service]);
 
+  async function handleConnect(): Promise<void> {
+    setErrorMessage(null);
+    if (!window.isSecureContext || !window.crypto?.subtle) {
+      setErrorMessage('Open Ainkwell over HTTPS to connect with OpenRouter.');
+      return;
+    }
+    try {
+      await initiateOAuthFlow(`${window.location.origin}/auth/openrouter/callback`);
+    } catch {
+      setErrorMessage('Cannot start sign-in. Allow browser storage and try again.');
+    }
+  }
+
   async function handleSave(): Promise<void> {
     setErrorMessage(null);
 
@@ -78,16 +91,14 @@ export function AiSettingsPanel({ service }: Props): ReactElement {
       <h2 className="text-2xl font-headline font-semibold">AI Settings</h2>
       <p className="text-sm text-muted-foreground">
         {hasKey ? 'API key configured.' : 'No API key set.'}
-        {savedMessage ? <span className="ml-2 text-green-600 dark:text-green-400">Saved!</span> : null}
+        {savedMessage ? <span className="ml-2 text-green-800 dark:text-green-400">Saved!</span> : null}
       </p>
 
       <button
         type="button"
-        onClick={() =>
-          void initiateOAuthFlow(`${window.location.origin}/auth/openrouter/callback`)
-        }
+        onClick={() => void handleConnect()}
         disabled={isVerifying}
-        className="rounded border border-border px-3 py-1.5 text-xs hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+        className="w-full sm:w-auto rounded border bg-primary text-primary-foreground px-3 py-2 text-sm font-semibold disabled:cursor-not-allowed"
       >
         Connect with OpenRouter
       </button>
@@ -95,7 +106,7 @@ export function AiSettingsPanel({ service }: Props): ReactElement {
       <p className="text-xs text-muted-foreground">or enter your key manually</p>
 
       <div className="flex flex-wrap gap-2 items-end">
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 w-full sm:w-64 flex-col gap-1">
           <label htmlFor="openrouter-api-key" className="text-xs font-medium">
             OpenRouter API key
           </label>
@@ -105,14 +116,14 @@ export function AiSettingsPanel({ service }: Props): ReactElement {
             value={keyInput}
             onChange={(event) => setKeyInput(event.target.value)}
             placeholder="sk-or-..."
-            className="rounded border bg-background px-3 py-1.5 text-sm w-64"
+            className="rounded border bg-background px-3 py-2 text-sm w-full"
           />
         </div>
         <button
           type="button"
           onClick={() => void handleSave()}
           disabled={isVerifying}
-          className="rounded border border-border px-3 py-1.5 text-xs hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+          className="w-full sm:w-auto rounded border bg-primary px-3 py-2 text-sm disabled:cursor-not-allowed"
         >
           {isVerifying ? 'Verifying...' : 'Save Key'}
         </button>
@@ -121,7 +132,7 @@ export function AiSettingsPanel({ service }: Props): ReactElement {
             type="button"
             onClick={handleClear}
             disabled={isVerifying}
-            className="rounded border border-destructive/50 px-3 py-1.5 text-xs text-destructive hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full sm:w-auto rounded border border-destructive px-3 py-2 text-sm text-destructive hover:bg-destructive/10 disabled:cursor-not-allowed"
           >
             Clear Key
           </button>
@@ -141,7 +152,7 @@ export function AiSettingsPanel({ service }: Props): ReactElement {
           onClick={() => setShowModelDialog(true)}
           disabled={!hasKey}
           title={hasKey ? 'Change model' : 'Set an API key first'}
-          className="text-xs underline hover:no-underline disabled:cursor-not-allowed disabled:opacity-40"
+          className="min-w-0 rounded border px-2 py-0 text-left text-xs disabled:cursor-not-allowed"
         >
           {selectedModel.split('/').pop() ?? selectedModel}
         </button>
@@ -162,7 +173,7 @@ export function AiSettingsPanel({ service }: Props): ReactElement {
           href="https://openrouter.ai/keys"
           target="_blank"
           rel="noopener noreferrer"
-          className="underline"
+          className="touch-link underline"
         >
           Get a key at openrouter.ai/keys
         </a>
