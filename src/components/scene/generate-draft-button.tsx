@@ -22,7 +22,7 @@ export function GenerateDraftButton({
         onClick={onGenerate}
         disabled={!canGenerate || isGenerating}
         title={canGenerate ? undefined : 'Add a synopsis to enable AI draft generation'}
-        className="rounded border border-border px-3 py-1.5 text-xs hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+        className="rounded border border-border px-3 py-1.5 text-xs hover:bg-muted disabled:cursor-not-allowed"
       >
         {isGenerating ? 'Generating...' : 'Generate Draft'}
       </button>

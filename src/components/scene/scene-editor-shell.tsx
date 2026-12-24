@@ -165,7 +165,7 @@ const SceneEditorNavigation = memo(function SceneEditorNavigation(props: SceneEd
   const backLabel = props.backTo === 'outline' ? 'Back to outline' : 'Back to workspace';
 
   return (
-    <nav className="flex items-center justify-between">
+    <nav className="flex flex-wrap items-center justify-between gap-2">
       {props.previousSceneId ? (
         <Link
           href={sceneHref(props.previousSceneId)}
@@ -236,9 +236,9 @@ const SceneContentSection = memo(function SceneContentSection({
         onSynopsisChange={onSynopsisChange}
         onBeatsChange={onBeatsChange}
       />
-      <div className="flex flex-1 overflow-hidden">
-        <div className="flex flex-1 flex-col p-4">
-          <div className="mb-2 flex items-center justify-between">
+      <div className="flex flex-1 flex-col md:flex-row">
+        <div className="flex min-w-0 flex-1 flex-col p-3 sm:p-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <label htmlFor="scene-content" className="block text-sm font-medium">
               Markdown content
             </label>
