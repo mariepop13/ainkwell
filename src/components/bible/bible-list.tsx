@@ -121,13 +121,14 @@ function BibleEntityItems({
           <li key={entity.id}>
             <button
               type="button"
+              aria-pressed={selectedEntityId === entity.id}
               onClick={() => onSelectEntity(entity.id)}
               className={`w-full rounded-md border px-3 py-2 text-left ${
                 selectedEntityId === entity.id ? 'border-primary' : 'border-border'
               }`}
             >
               <p className="font-semibold">{entity.name}</p>
-              <p className="text-xs text-muted-foreground">{entity.category}</p>
+              <p className="text-xs">{entity.category}</p>
               {entity.tags.length > 0 ? (
                 <div className="mt-1 flex flex-wrap gap-1">
                   {entity.tags.map((tag) => (

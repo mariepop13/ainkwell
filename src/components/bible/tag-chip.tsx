@@ -15,7 +15,7 @@ export function TagChip({ label, onRemove }: TagChipProps): ReactElement {
           type="button"
           onClick={onRemove}
           aria-label={`Remove tag ${label}`}
-          className="ml-0.5 rounded-full hover:bg-muted"
+          className="ml-0.5 inline-flex size-6 items-center justify-center rounded-md p-0 hover:bg-muted"
         >
           <X size={10} />
         </button>
