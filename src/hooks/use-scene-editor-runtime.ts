@@ -1,8 +1,11 @@
 import type { MutableRefObject } from 'react';
 
 import type { SceneEditorServicePort } from '@/application/scene/scene-editor-service';
-import type { SceneBeat } from '@/domain/scene/schemas';
+import { changedSceneEdits, readSceneEdits } from '@/domain/scene/scene-edits';
+import type { SaveSceneInput, SceneBeat, SceneEditFields } from '@/domain/scene/schemas';
 import type { Scene, SceneStatus } from '@/domain/scene/types';
+
+import { readSceneDraft, recoverSceneDraft, writeSceneDraft } from './scene-draft-storage';
 
 export type SceneEditorLoadState =
   | 'loading'
@@ -28,6 +31,8 @@ export type SceneViewState = {
 
 export type SceneRuntimeRefs = {
   sceneRef: MutableRefObject<Scene | null>;
+  baseRef: MutableRefObject<SceneEditFields | null>;
+  draftStoredRef: MutableRefObject<boolean>;
   contentRef: MutableRefObject<string>;
   statusRef: MutableRefObject<SceneStatus>;
   synopsisRef: MutableRefObject<string>;
@@ -36,6 +41,7 @@ export type SceneRuntimeRefs = {
   latestRequestRef: MutableRefObject<number>;
   latestAppliedRequestRef: MutableRefObject<number>;
   inFlightRequestCountRef: MutableRefObject<number>;
+  inFlightSaveRef: MutableRefObject<Promise<void> | null>;
   isMountedRef: MutableRefObject<boolean>;
   autosaveTimeoutRef: MutableRefObject<ReturnType<typeof setTimeout> | null>;
 };
@@ -43,15 +49,7 @@ export type SceneRuntimeRefs = {
 export type ViewStateSetter = (patch: Partial<SceneViewState>) => void;
 export type ViewStateReplacer = (state: SceneViewState) => void;
 
-export type SavePayload = {
-  projectId: string;
-  sceneId: string;
-  content: string;
-  status: SceneStatus;
-  updatedAt: string;
-  synopsis?: string;
-  beats?: SceneBeat[];
-};
+type SavePayload = SaveSceneInput;
 
 type SaveSuccessInput = {
   runtimeRefs: SceneRuntimeRefs;
@@ -121,6 +119,8 @@ export const clearAutosaveTimeout = (
 
 export const resetRuntimeRefs = (runtimeRefs: SceneRuntimeRefs): void => {
   assignRef(runtimeRefs.sceneRef, null);
+  assignRef(runtimeRefs.baseRef, null);
+  assignRef(runtimeRefs.draftStoredRef, false);
   assignRef(runtimeRefs.contentRef, '');
   assignRef(runtimeRefs.statusRef, 'draft');
   assignRef(runtimeRefs.synopsisRef, '');
@@ -138,8 +138,35 @@ export const buildUnavailableViewState = (
   loadState,
 });
 
+function readRuntimeEdits(runtime: SceneRuntimeRefs): SceneEditFields {
+  return {
+    content: runtime.contentRef.current,
+    status: runtime.statusRef.current,
+    synopsis: runtime.synopsisRef.current,
+    beats: runtime.beatsRef.current,
+  };
+}
+
+function applyRuntimeEdits(runtime: SceneRuntimeRefs, edits: SceneEditFields): void {
+  assignRef(runtime.contentRef, edits.content);
+  assignRef(runtime.statusRef, edits.status);
+  assignRef(runtime.synopsisRef, edits.synopsis);
+  assignRef(runtime.beatsRef, edits.beats);
+}
+
+function persistDraft(runtime: SceneRuntimeRefs, isDirty: boolean): void {
+  const scene = runtime.sceneRef.current;
+  const base = runtime.baseRef.current;
+  if (!scene || !base) return;
+
+  const identity = { projectId: scene.projectId, sceneId: scene.id };
+  const stored = writeSceneDraft(identity, isDirty ? { base, draft: readRuntimeEdits(runtime) } : null);
+  assignRef(runtime.draftStoredRef, isDirty && stored);
+}
+
 export const markDirty = (runtimeRefs: SceneRuntimeRefs, patchViewState: ViewStateSetter): void => {
   assignRef(runtimeRefs.isDirtyRef, true);
+  persistDraft(runtimeRefs, true);
   patchViewState({ isDirty: true });
 };
 
@@ -155,23 +182,25 @@ export const applyUnavailableScene = (
 export const applyLoadedScene = (input: ApplyLoadedInput): void => {
   const { runtimeRefs, replaceViewState, scene, previousSceneId, nextSceneId } = input;
 
+  const stored = readSceneEdits(scene);
+  const recovery = readSceneDraft({ projectId: scene.projectId, sceneId: scene.id });
+  const { base, draft: edits } = recoverSceneDraft(stored, recovery);
+  const isDirty = Object.keys(changedSceneEdits(edits, stored)).length > 0;
+
   assignRef(runtimeRefs.sceneRef, scene);
-  assignRef(runtimeRefs.contentRef, scene.content);
-  assignRef(runtimeRefs.statusRef, scene.status);
-  assignRef(runtimeRefs.synopsisRef, scene.synopsis ?? '');
-  assignRef(runtimeRefs.beatsRef, scene.beats ?? []);
-  assignRef(runtimeRefs.isDirtyRef, false);
+  assignRef(runtimeRefs.baseRef, base);
+  applyRuntimeEdits(runtimeRefs, edits);
+  assignRef(runtimeRefs.isDirtyRef, isDirty);
+  if (recovery) persistDraft(runtimeRefs, isDirty);
+  else assignRef(runtimeRefs.draftStoredRef, false);
   assignRef(runtimeRefs.latestRequestRef, 0);
   assignRef(runtimeRefs.latestAppliedRequestRef, 0);
   assignRef(runtimeRefs.inFlightRequestCountRef, 0);
 
   replaceViewState({
     scene,
-    content: scene.content,
-    status: scene.status,
-    synopsis: scene.synopsis ?? '',
-    beats: scene.beats ?? [],
-    isDirty: false,
+    ...edits,
+    isDirty,
     isSaving: false,
     saveError: null,
     lastSavedAt: scene.updatedAt,
@@ -182,17 +211,15 @@ export const applyLoadedScene = (input: ApplyLoadedInput): void => {
 };
 
 export const createSavePayload = (runtimeRefs: SceneRuntimeRefs): SavePayload | null => {
-  if (!runtimeRefs.sceneRef.current) {
-    return null;
-  }
+  const scene = runtimeRefs.sceneRef.current;
+  const base = runtimeRefs.baseRef.current;
+  if (!scene || !base) return null;
 
   return {
-    projectId: runtimeRefs.sceneRef.current.projectId,
-    sceneId: runtimeRefs.sceneRef.current.id,
-    content: runtimeRefs.contentRef.current,
-    status: runtimeRefs.statusRef.current,
-    synopsis: runtimeRefs.synopsisRef.current || undefined,
-    beats: runtimeRefs.beatsRef.current,
+    projectId: scene.projectId,
+    sceneId: scene.id,
+    ...readRuntimeEdits(runtimeRefs),
+    base,
     updatedAt: new Date().toISOString(),
   };
 };
@@ -207,27 +234,29 @@ export const applySaveSuccess = (input: SaveSuccessInput): void => {
     return;
   }
 
+  const stored = readSceneEdits(savedScene);
+  const submitted = readSceneEdits(payload);
+  const editsAfterSubmission = changedSceneEdits(readRuntimeEdits(runtimeRefs), submitted);
+  const edits = { ...stored, ...editsAfterSubmission };
+  const isDirty = Object.keys(changedSceneEdits(edits, stored)).length > 0;
+
   assignRef(runtimeRefs.latestAppliedRequestRef, requestId);
-  patchViewState({ saveError: null });
   assignRef(runtimeRefs.sceneRef, savedScene);
-  patchViewState({ scene: savedScene, lastSavedAt: savedScene.updatedAt });
-
-  const payloadStillCurrent =
-    runtimeRefs.contentRef.current === payload.content &&
-    runtimeRefs.statusRef.current === payload.status &&
-    (runtimeRefs.synopsisRef.current || undefined) === payload.synopsis &&
-    JSON.stringify(runtimeRefs.beatsRef.current) === JSON.stringify(payload.beats ?? []);
-
-  if (!payloadStillCurrent) {
-    return;
-  }
+  assignRef(runtimeRefs.baseRef, stored);
+  applyRuntimeEdits(runtimeRefs, edits);
+  assignRef(runtimeRefs.isDirtyRef, isDirty);
+  persistDraft(runtimeRefs, isDirty);
+  patchViewState({
+    ...edits,
+    scene: savedScene,
+    lastSavedAt: savedScene.updatedAt,
+    saveError: null,
+    isDirty,
+  });
 
   if (onWordsSaved && wordsDelta !== undefined && wordsDelta !== 0) {
     onWordsSaved(wordsDelta);
   }
-
-  assignRef(runtimeRefs.isDirtyRef, false);
-  patchViewState({ isDirty: false });
 };
 
 export const applySaveFailure = (input: SaveFailureInput): void => {

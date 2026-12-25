@@ -7,7 +7,7 @@ import {
 } from 'react';
 
 import type { SceneEditorServicePort } from '@/application/scene/scene-editor-service';
-import type { SceneBeat } from '@/domain/scene/schemas';
+import type { SceneBeat, SceneEditFields } from '@/domain/scene/schemas';
 import type { Scene, SceneStatus } from '@/domain/scene/types';
 
 import {
@@ -79,6 +79,8 @@ function useViewState(): {
 
 function useRuntimeRefs(): SceneRuntimeRefs {
   const sceneRef = useRef<Scene | null>(null);
+  const baseRef = useRef<SceneEditFields | null>(null);
+  const draftStoredRef = useRef(false);
   const contentRef = useRef<string>('');
   const statusRef = useRef<SceneStatus>('draft');
   const synopsisRef = useRef<string>('');
@@ -87,12 +89,15 @@ function useRuntimeRefs(): SceneRuntimeRefs {
   const latestRequestRef = useRef<number>(0);
   const latestAppliedRequestRef = useRef<number>(0);
   const inFlightRequestCountRef = useRef<number>(0);
+  const inFlightSaveRef = useRef<Promise<void> | null>(null);
   const isMountedRef = useRef<boolean>(false);
   const autosaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   return useMemo(
     () => ({
       sceneRef,
+      baseRef,
+      draftStoredRef,
       contentRef,
       statusRef,
       synopsisRef,
@@ -101,6 +106,7 @@ function useRuntimeRefs(): SceneRuntimeRefs {
       latestRequestRef,
       latestAppliedRequestRef,
       inFlightRequestCountRef,
+      inFlightSaveRef,
       isMountedRef,
       autosaveTimeoutRef,
     }),
@@ -119,14 +125,23 @@ type SaveAttemptInput = {
 
 async function executeSave(attempt: SaveAttemptInput): Promise<void> {
   const { input, runtimeRefs, patchViewState, payload, requestId, previousWordCount } = attempt;
+  const isCurrentScene = (): boolean => {
+    const current = runtimeRefs.sceneRef.current;
+    return current?.id === payload.sceneId && current.projectId === payload.projectId;
+  };
   try {
     const savedScene = await input.service.saveScene(payload);
-    const wordsDelta = input.service.countWords(savedScene.content) - previousWordCount;
+    if (!isCurrentScene()) return;
+    const wordsDelta = payload.content === payload.base?.content
+      ? 0
+      : input.service.countWords(savedScene.content) - previousWordCount;
     applySaveSuccess({
       runtimeRefs, patchViewState, requestId, payload, savedScene, wordsDelta, onWordsSaved: input.onWordsSaved,
     });
   } catch (error) {
-    applySaveFailure({ runtimeRefs, patchViewState, service: input.service, requestId, error });
+    if (isCurrentScene()) {
+      applySaveFailure({ runtimeRefs, patchViewState, service: input.service, requestId, error });
+    }
   } finally {
     const inFlightCount = decrementRef(runtimeRefs.inFlightRequestCountRef);
     if (runtimeRefs.isMountedRef.current && inFlightCount === 0) {
@@ -140,22 +155,61 @@ function useRunSaveCycle(
   runtimeRefs: SceneRuntimeRefs,
   patchViewState: ViewStateSetter,
 ): () => Promise<void> {
+  const { projectId, sceneId, service, onWordsSaved } = input;
   return useCallback(async (): Promise<void> => {
-    if (!runtimeRefs.sceneRef.current || !runtimeRefs.isDirtyRef.current) {
-      return;
-    }
+    while (runtimeRefs.inFlightSaveRef.current) await runtimeRefs.inFlightSaveRef.current;
+
+    const scene = runtimeRefs.sceneRef.current;
+    if (!runtimeRefs.isMountedRef.current || !runtimeRefs.isDirtyRef.current) return;
+    if (!scene || scene.id !== sceneId || scene.projectId !== projectId) return;
 
     const payload = createSavePayload(runtimeRefs);
-    if (!payload) {
-      return;
-    }
+    if (!payload) return;
 
-    const previousWordCount = input.service.countWords(runtimeRefs.sceneRef.current.content);
+    const previousWordCount = service.countWords(payload.base?.content ?? scene.content);
     const requestId = incrementRef(runtimeRefs.latestRequestRef);
     incrementRef(runtimeRefs.inFlightRequestCountRef);
     patchViewState({ isSaving: true });
-    await executeSave({ input, runtimeRefs, patchViewState, payload, requestId, previousWordCount });
-  }, [input, patchViewState, runtimeRefs]);
+    const save = executeSave({
+      input: { projectId, sceneId, service, onWordsSaved }, runtimeRefs, patchViewState, payload, requestId, previousWordCount,
+    });
+    assignRef(runtimeRefs.inFlightSaveRef, save);
+    try {
+      await save;
+    } finally {
+      assignRef(runtimeRefs.inFlightSaveRef, null);
+    }
+  }, [projectId, sceneId, service, onWordsSaved, patchViewState, runtimeRefs]);
+}
+
+function useSaveBeforeNavigation(runtime: SceneRuntimeRefs, save: () => Promise<void>): void {
+  useEffect(() => {
+    const follow = async (event: MouseEvent): Promise<void> => {
+      if (!runtime.isDirtyRef.current || event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest('a') : null;
+      if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      clearAutosaveTimeout(runtime.autosaveTimeoutRef);
+      await save();
+      if (!runtime.isDirtyRef.current && link.isConnected) link.click();
+    };
+    const warn = (event: BeforeUnloadEvent): void => {
+      if (runtime.isDirtyRef.current) event.preventDefault();
+    };
+    const saveWithoutDraft = (): void => {
+      if (runtime.isDirtyRef.current && !runtime.draftStoredRef.current) void save();
+    };
+    document.addEventListener('click', follow, true);
+    window.addEventListener('popstate', saveWithoutDraft, true);
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      document.removeEventListener('click', follow, true);
+      window.removeEventListener('popstate', saveWithoutDraft, true);
+      window.removeEventListener('beforeunload', warn);
+    };
+  }, [runtime, save]);
 }
 
 function useMountLifecycle(runtimeRefs: SceneRuntimeRefs): void {
@@ -309,6 +363,7 @@ export function useSceneEditor(input: UseSceneEditorInput): UseSceneEditorResult
   const runSaveCycle = useRunSaveCycle(input, runtimeRefs, patchViewState);
 
   useMountLifecycle(runtimeRefs);
+  useSaveBeforeNavigation(runtimeRefs, runSaveCycle);
   useLoadScene(input, runtimeRefs, patchViewState, replaceViewState);
   useAutosave(runtimeRefs, viewState, runSaveCycle);
 

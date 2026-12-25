@@ -1,4 +1,4 @@
-import type { SceneBeat } from '@/domain/scene/schemas';
+import type { SaveSceneInput } from '@/domain/scene/schemas';
 import type {
   ChapterSummary,
   CreateChapterInput,
@@ -12,7 +12,7 @@ import type {
   UpdateSceneInlineInput,
   WritingProject,
 } from '@/domain/project/types';
-import type { Scene, SceneStatus, SceneSummary } from '@/domain/scene/types';
+import type { Scene, SceneSummary } from '@/domain/scene/types';
 
 export interface ProjectRepository {
   list(): Promise<WritingProject[]>;
@@ -23,15 +23,7 @@ export interface ProjectRepository {
   createScene(input: { projectId: string; title: string; chapterId?: string }): Promise<Scene>;
   getScene(input: { projectId: string; sceneId: string }): Promise<Scene | null>;
   listScenes(input: { projectId: string }): Promise<SceneSummary[]>;
-  saveScene(input: {
-    projectId: string;
-    sceneId: string;
-    content: string;
-    status: SceneStatus;
-    updatedAt: string;
-    synopsis?: string;
-    beats?: SceneBeat[];
-  }): Promise<Scene>;
+  saveScene(input: SaveSceneInput): Promise<Scene>;
   listChapters(input: { projectId: string }): Promise<ChapterSummary[]>;
   createChapter(input: CreateChapterInput): Promise<ProjectChapter>;
   renameChapter(input: { projectId: string; chapterId: string; title: string }): Promise<ProjectChapter>;

@@ -25,7 +25,8 @@ import type {
   UpdateSceneInlineInput,
   WritingProject,
 } from '@/domain/project/types';
-import { saveSceneInputSchema, sceneSchema, sceneSummarySchema } from '@/domain/scene/schemas';
+import { mergeSceneEdits } from '@/domain/scene/scene-edits';
+import { saveSceneInputSchema, sceneSchema, sceneSummarySchema, type SaveSceneInput } from '@/domain/scene/schemas';
 import type { Scene, SceneSummary } from '@/domain/scene/types';
 import { generateProjectId } from '@/lib/utils';
 
@@ -249,16 +250,14 @@ export class LocalProjectRepository implements ProjectRepository {
     });
   }
 
-  public async saveScene(input: {
-    projectId: string;
-    sceneId: string;
-    content: string;
-    status: Scene['status'];
-    updatedAt: string;
-    synopsis?: string;
-    beats?: Scene['beats'];
-  }): Promise<Scene> {
+  public async saveScene(input: SaveSceneInput): Promise<Scene> {
     const parsedInput = saveSceneInputSchema.parse(input);
+    const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+    if (locks) return locks.request(`${PROJECT_STORAGE_KEY}:scene-save`, () => this.persistScene(parsedInput));
+    return this.persistScene(parsedInput);
+  }
+
+  private persistScene(parsedInput: SaveSceneInput): Scene {
     const projectStorage = this.readProjectStorage();
     const project = this.getProjectOrThrow(projectStorage.projects, parsedInput.projectId);
     const existingScene = project.scenes[parsedInput.sceneId];
@@ -267,13 +266,11 @@ export class LocalProjectRepository implements ProjectRepository {
       throw new Error(sceneNotFoundCode);
     }
 
+    const edits = mergeSceneEdits(existingScene, parsedInput);
     const updatedScene = sceneSchema.parse({
       ...existingScene,
-      content: parsedInput.content,
-      status: parsedInput.status,
+      ...edits,
       updatedAt: parsedInput.updatedAt,
-      ...(parsedInput.synopsis !== undefined ? { synopsis: parsedInput.synopsis } : {}),
-      ...(parsedInput.beats !== undefined ? { beats: parsedInput.beats } : {}),
     });
 
     const updatedProject = withRecalculatedStats(
