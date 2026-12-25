@@ -137,14 +137,15 @@ function getSelectedEntity(entities: BibleDataSnapshot['entities'], selectedEnti
   return entities[0] ?? null;
 }
 
-function createBibleService(projectId: string): BibleService | null {
+function createBibleService(project: WritingProject): BibleService | null {
   if (typeof window === 'undefined') {
     return null;
   }
 
-  const service = new BibleService(new LocalBibleRepository(window.localStorage));
-  service.seedScenes(projectId);
-  return service;
+  const scenes = project.chapterOrder.flatMap((id) => project.chapters[id]?.sceneOrder ?? [])
+    .filter((id) => Object.hasOwn(project.scenes, id))
+    .map((id, order) => ({ id, order, projectId: project.id, title: project.scenes[id].title }));
+  return new BibleService(new LocalBibleRepository(window.localStorage, scenes));
 }
 
 async function fetchProjectAccess(projectId: string): Promise<ProjectAccess> {
@@ -211,7 +212,7 @@ function useBibleService(projectAccess: ProjectAccess): BibleService | null {
       return null;
     }
 
-    return createBibleService(projectAccess.project.id);
+    return createBibleService(projectAccess.project);
   }, [projectAccess.project, projectAccess.state]);
 }
 

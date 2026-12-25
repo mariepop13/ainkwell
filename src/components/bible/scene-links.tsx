@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, type ReactElement } from 'react';
+import { useId, useState, type FormEvent, type ReactElement } from 'react';
 import { useSceneLinksEditorState } from '@/components/bible/scene-links-state';
 import type {
   BibleEntity,
@@ -46,6 +46,7 @@ interface SceneLinksSectionProps {
   onSceneChange: (value: string) => void;
   onNotesChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void | Promise<void>;
+  onSave: SceneLinksProps['onSave'];
   onDelete: (sceneLinkId: string) => void | Promise<void>;
 }
 
@@ -54,7 +55,7 @@ function SectionError({ message }: { message: string | null }): ReactElement | n
     return null;
   }
 
-  return <p className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">{message}</p>;
+  return <p role="alert" className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">{message}</p>;
 }
 
 function SelectField({
@@ -177,6 +178,7 @@ function SceneLinksSection({
   onSceneChange,
   onNotesChange,
   onSubmit,
+  onSave,
   onDelete,
 }: SceneLinksSectionProps): ReactElement {
   return (
@@ -198,6 +200,7 @@ function SceneLinksSection({
         links={visibleSceneLinks}
         entitiesById={entitiesById}
         scenesById={scenesById}
+        onSave={onSave}
         onDelete={onDelete}
       />
     </section>
@@ -208,11 +211,13 @@ function SceneLinksList({
   links,
   entitiesById,
   scenesById,
+  onSave,
   onDelete,
 }: {
   links: BibleSceneLink[];
   entitiesById: Map<string, BibleEntity>;
   scenesById: Map<string, ProjectScene>;
+  onSave: SceneLinksProps['onSave'];
   onDelete: (sceneLinkId: string) => void | Promise<void>;
 }): ReactElement {
   if (links.length === 0) {
@@ -226,7 +231,9 @@ function SceneLinksList({
           key={sceneLink.id}
           sceneLink={sceneLink}
           entityName={entitiesById.get(sceneLink.entityId)?.name ?? sceneLink.entityId}
-          sceneName={scenesById.get(sceneLink.sceneId)?.title ?? sceneLink.sceneId}
+          sceneName={scenesById.get(sceneLink.sceneId)?.title}
+          scenesById={scenesById}
+          onSave={onSave}
           onDelete={onDelete}
         />
       ))}
@@ -238,19 +245,25 @@ function SceneLinksListItem({
   sceneLink,
   entityName,
   sceneName,
+  scenesById,
+  onSave,
   onDelete,
 }: {
   sceneLink: BibleSceneLink;
   entityName: string;
-  sceneName: string;
+  sceneName?: string;
+  scenesById: Map<string, ProjectScene>;
+  onSave: SceneLinksProps['onSave'];
   onDelete: (sceneLinkId: string) => void | Promise<void>;
 }): ReactElement {
   return (
     <li className="rounded-md border px-3 py-2">
       <p className="text-sm">
-        <span className="font-semibold">{entityName}</span> in <span className="font-semibold">{sceneName}</span>
+        <span className="font-semibold">{entityName}</span>
+        {sceneName ? <> in <span className="font-semibold">{sceneName}</span></> : ' · Unresolved scene link'}
       </p>
-      {sceneLink.notes ? <p className="text-xs text-muted-foreground">{sceneLink.notes}</p> : null}
+      {sceneLink.notes && <p className="break-words text-xs text-muted-foreground">{sceneLink.notes}</p>}
+      {!sceneName && <UnresolvedSceneLink sceneLink={sceneLink} scenes={Array.from(scenesById.values())} onSave={onSave} />}
       <button
         type="button"
         onClick={() => void onDelete(sceneLink.id)}
@@ -259,6 +272,59 @@ function SceneLinksListItem({
         Remove
       </button>
     </li>
+  );
+}
+
+function UnresolvedSceneLink({
+  sceneLink,
+  scenes,
+  onSave,
+}: {
+  sceneLink: BibleSceneLink;
+  scenes: ProjectScene[];
+  onSave: SceneLinksProps['onSave'];
+}): ReactElement {
+  const selectId = useId();
+  const [sceneId, setSceneId] = useState('');
+  const [saving, setSaving] = useState(false);
+  const options = [
+    { value: '', label: 'Choose a scene' },
+    ...scenes.map((scene) => ({ value: scene.id, label: `Scene ${scene.order + 1}: ${scene.title}` })),
+  ];
+
+  async function reassociate(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (!sceneId || saving) return;
+    setSaving(true);
+    try {
+      await onSave({
+        projectId: sceneLink.projectId,
+        sceneLinkId: sceneLink.id,
+        entityId: sceneLink.entityId,
+        sceneId,
+        notes: sceneLink.notes,
+      });
+    } catch {
+      return;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="mt-2 space-y-2">
+      <p className="break-all text-xs text-muted-foreground">Original scene reference: <code>{sceneLink.sceneId}</code></p>
+      {scenes.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Add a manuscript scene to reassociate this link.</p>
+      ) : (
+        <form onSubmit={(event) => { void reassociate(event); }} className="space-y-2">
+          <SelectField id={selectId} label="Replacement scene" value={sceneId} options={options} disabled={saving} onChange={setSceneId} />
+          <button type="submit" disabled={!sceneId || saving} className="rounded-md bg-primary px-3 text-sm font-medium">
+            Reassociate scene
+          </button>
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -296,6 +362,7 @@ export function SceneLinks({
       onSceneChange={editorState.setSceneId}
       onNotesChange={editorState.setNotes}
       onSubmit={editorState.handleSubmit}
+      onSave={onSave}
       onDelete={onDelete}
     />
   );

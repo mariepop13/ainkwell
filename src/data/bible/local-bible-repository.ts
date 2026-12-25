@@ -80,7 +80,7 @@ export class LocalBibleRepository implements BibleRepository {
   private readonly bibleCache = new Map<string, BibleStorageDocument>();
   private readonly scenesCache = new Map<string, ProjectScene[]>();
 
-  public constructor(storage?: Storage) {
+  public constructor(storage?: Storage, private readonly manuscript?: ProjectScene[]) {
     if (storage) {
       this.storage = storage;
       return;
@@ -234,6 +234,7 @@ export class LocalBibleRepository implements BibleRepository {
 
   public listScenes(projectId: string): ProjectScene[] {
     const normalizedProjectId = normalizeProjectId(projectId);
+    if (this.manuscript) return this.manuscript.filter((scene) => scene.projectId === normalizedProjectId);
     const projectScenes = this.readScenes(normalizedProjectId);
     return projectScenes.sort((left, right) => left.order - right.order);
   }

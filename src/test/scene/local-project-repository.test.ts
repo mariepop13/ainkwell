@@ -4,6 +4,7 @@ import {
   LocalProjectRepository,
   workspaceStorageKey,
 } from '@/data/project/local-project-repository';
+import { readSceneEdits, SceneEditConflict } from '@/domain/scene/scene-edits';
 import { maxSceneContentLength } from '@/domain/scene/schemas';
 
 const buildLegacyWorkspaceStore = (projectId: string) => ({
@@ -82,6 +83,41 @@ describe('LocalProjectRepository scene storage', () => {
     expect(scene?.content).toBe('Updated markdown body.');
     expect(scene?.status).toBe('final');
     expect(scene?.updatedAt).toBe(updatedAt);
+  });
+
+  it('merges stale saves to different fields of the same scene', async () => {
+    window.localStorage.clear();
+    const firstRepository = new LocalProjectRepository();
+    const secondRepository = new LocalProjectRepository();
+    const project = await firstRepository.create({ title: 'Shared scene', description: '' });
+    const sceneId = getFirstSceneId(project)!;
+    const scene = (await firstRepository.getScene({ projectId: project.id, sceneId }))!;
+    const base = readSceneEdits(scene);
+    const request = { ...base, base, projectId: project.id, sceneId, updatedAt: scene.updatedAt };
+
+    await Promise.all([
+      firstRepository.saveScene({ ...request, content: 'Words from the first tab.' }),
+      secondRepository.saveScene({ ...request, status: 'final' }),
+    ]);
+
+    expect(await firstRepository.getScene(request)).toMatchObject({
+      content: 'Words from the first tab.',
+      status: 'final',
+    });
+  });
+
+  it('rejects a stale save to an already edited field without overwriting the stored text', async () => {
+    window.localStorage.clear();
+    const repository = new LocalProjectRepository();
+    const project = await repository.create({ title: 'Conflicting scene', description: '' });
+    const sceneId = getFirstSceneId(project)!;
+    const scene = (await repository.getScene({ projectId: project.id, sceneId }))!;
+    const base = readSceneEdits(scene);
+    const request = { ...base, base, projectId: project.id, sceneId, updatedAt: scene.updatedAt };
+
+    await repository.saveScene({ ...request, content: 'Committed text' });
+    await expect(repository.saveScene({ ...request, content: 'Conflicting text' })).rejects.toThrow(SceneEditConflict);
+    expect(await repository.getScene(request)).toMatchObject({ content: 'Committed text' });
   });
 
   it('rejects content larger than the allowed size', async () => {

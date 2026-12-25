@@ -2,23 +2,14 @@ import { ZodError } from 'zod';
 
 import { projectNotFoundCode, sceneNotFoundCode } from '@/data/project/local-project-repository';
 import type { ProjectRepository } from '@/domain/project/repository';
-import type { SceneBeat } from '@/domain/scene/schemas';
+import { SceneEditConflict } from '@/domain/scene/scene-edits';
+import type { SaveSceneInput } from '@/domain/scene/schemas';
 import { maxSceneContentLength } from '@/domain/scene/schemas';
-import type { Scene, SceneStatus, SceneSummary } from '@/domain/scene/types';
+import type { Scene, SceneSummary } from '@/domain/scene/types';
 
 type LoadSceneInput = {
   projectId: string;
   sceneId: string;
-};
-
-type SaveSceneInput = {
-  projectId: string;
-  sceneId: string;
-  content: string;
-  status: SceneStatus;
-  updatedAt: string;
-  synopsis?: string;
-  beats?: SceneBeat[];
 };
 
 type CreateSceneInput = {
@@ -140,6 +131,10 @@ export class SceneEditorService implements SceneEditorServicePort {
   }
 
   public toUserErrorMessage(error: unknown): string {
+    if (error instanceof SceneEditConflict) {
+      return 'Another tab changed the same scene field. This tab has kept your draft. Copy your changes before reconciling them.';
+    }
+
     if (this.isProjectNotFoundError(error)) {
       return 'Project not found.';
     }

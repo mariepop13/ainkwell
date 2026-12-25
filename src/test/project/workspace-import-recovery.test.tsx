@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { WorkspacePageContent } from '@/components/workspace/workspace-page-content';
 import { LocalProjectRepository } from '@/data/project/local-project-repository';
+import { MissingCodexLinkReferenceError } from '@/domain/project/import-error';
 
 const projectId = '11111111-1111-4111-8111-111111111111';
 const timestamp = '2025-01-01T00:00:00.000Z';
@@ -34,6 +35,14 @@ describe('workspace JSON import failure', () => {
     {
       error: new DOMException('Storage full', 'QuotaExceededError'),
       message: 'Not enough browser storage to import this project.',
+    },
+    {
+      error: new MissingCodexLinkReferenceError('entity'),
+      message: 'Import canceled. A Codex scene link references a missing entity.',
+    },
+    {
+      error: new MissingCodexLinkReferenceError('scene'),
+      message: 'Import canceled. A Codex scene link references a missing scene.',
     },
     {
       error: new Error('invalid shape'),

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { bibleStorageSchema } from '@/domain/bible/schemas';
+import { MissingCodexLinkReferenceError } from '@/domain/project/import-error';
 import {
   legacyProjectStorageSchema,
   projectExportSchema,
@@ -48,12 +49,26 @@ function cloneProject(project: WritingProject, projectId: string): WritingProjec
   });
 }
 
-function validateRelationships(bible: z.infer<typeof bibleStorageSchema>): void {
+function normalizeCodexReferences(
+  bible: z.infer<typeof bibleStorageSchema>,
+  project: WritingProject,
+  newProjectId: string,
+): void {
   const entityIds = new Set(bible.entities.map(({ id }) => id));
   for (const { fromEntityId, toEntityId } of bible.relationships) {
     if (!entityIds.has(fromEntityId) || !entityIds.has(toEntityId)) {
       throw new Error('Imported relationship references a missing entity.');
     }
+  }
+  const seededScenes = new Map<string, string>([1, 2, 3].map(number => [
+    `${project.id}-scene-${number}`, `${newProjectId}-scene-${number}`,
+  ]));
+  for (const link of bible.sceneLinks) {
+    if (!entityIds.has(link.entityId)) throw new MissingCodexLinkReferenceError('entity');
+    if (Object.hasOwn(project.scenes, link.sceneId)) continue;
+    const seededSceneId = seededScenes.get(link.sceneId);
+    if (!seededSceneId) throw new MissingCodexLinkReferenceError('scene');
+    link.sceneId = seededSceneId;
   }
 }
 
@@ -64,7 +79,7 @@ function prepareAuxiliaryData(parsed: z.infer<typeof projectExportSchema>, proje
   const bible = parsed.bible === null ? null : bibleStorageSchema.parse(parsed.bible);
   const sessions = parsed.sessions === null ? null : projectSessionDataSchema.parse(parsed.sessions);
   if (bible) {
-    validateRelationships(bible);
+    normalizeCodexReferences(bible, parsed.project, projectId);
     for (const records of [bible.entities, bible.relationships, bible.sceneLinks]) {
       validateUniqueIds(records);
       for (const record of records) record.projectId = projectId;

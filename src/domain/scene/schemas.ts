@@ -51,6 +51,14 @@ export const sceneSummarySchema = sceneSchema.pick({
   updatedAt: true,
 });
 
+export const sceneEditFieldsSchema = z.object({
+  content: z.string(),
+  status: sceneStatusSchema,
+  synopsis: z.string(),
+  beats: z.array(sceneBeatSchema),
+});
+export type SceneEditFields = z.infer<typeof sceneEditFieldsSchema>;
+
 export const saveSceneInputSchema = z.object({
   projectId: projectIdSchema,
   sceneId: sceneIdSchema,
@@ -59,7 +67,9 @@ export const saveSceneInputSchema = z.object({
   updatedAt: updatedAtSchema,
   synopsis: z.string().max(300).optional(),
   beats: z.array(sceneBeatSchema).max(20).optional(),
+  base: sceneEditFieldsSchema.optional(),
 });
+export type SaveSceneInput = z.infer<typeof saveSceneInputSchema>;
 
 const legacySceneSchema = z.object({
   id: sceneIdSchema,

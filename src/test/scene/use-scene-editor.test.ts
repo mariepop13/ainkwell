@@ -97,9 +97,67 @@ const flushAsyncState = async (): Promise<void> => {
 afterEach(() => {
   vi.useRealTimers();
   vi.clearAllMocks();
+  window.sessionStorage.clear();
 });
 
 describe('useSceneEditor autosave behavior', () => {
+  it('saves pending text before following a studio link', async () => {
+    const service = createServiceDouble({});
+    const { result } = renderHook(() => useSceneEditor({ projectId: 'demo-project', sceneId: 'scene-1', service }));
+    await waitFor(() => expect(result.current.loadState).toBe('ready'));
+    const link = document.createElement('a');
+    link.href = '/workspace';
+    document.body.appendChild(link);
+    const follow = vi.fn((event: MouseEvent) => event.preventDefault());
+    link.addEventListener('click', follow);
+    act(() => result.current.setContent('Last line'));
+    await act(async () => { link.click(); });
+    expect(service.saveScene).toHaveBeenCalledWith(expect.objectContaining({ content: 'Last line' }));
+    expect(follow).toHaveBeenCalledTimes(1);
+    link.remove();
+  });
+
+  it('recovers a draft after leaving before the autosave timer fires', async () => {
+    const service = createServiceDouble({});
+    const input = { projectId: 'demo-project', sceneId: 'scene-1', service };
+    const first = renderHook(() => useSceneEditor(input));
+    await waitFor(() => expect(first.result.current.loadState).toBe('ready'));
+
+    act(() => first.result.current.setContent('Keep this line'));
+    first.unmount();
+    expect(service.saveScene).not.toHaveBeenCalled();
+
+    const reopened = renderHook(() => useSceneEditor(input));
+    await waitFor(() => expect(reopened.result.current.loadState).toBe('ready'));
+    expect(reopened.result.current.content).toBe('Keep this line');
+    expect(reopened.result.current.isDirty).toBe(true);
+
+    await act(async () => { await reopened.result.current.retrySave(); });
+    expect(reopened.result.current.isDirty).toBe(false);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it('saves immediately on browser history navigation if session storage is unavailable', async () => {
+    const service = createServiceDouble({});
+    const { result } = renderHook(() => useSceneEditor({ projectId: 'demo-project', sceneId: 'scene-1', service }));
+    await waitFor(() => expect(result.current.loadState).toBe('ready'));
+    const storage = vi.spyOn(window.sessionStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('Full storage', 'QuotaExceededError');
+    });
+
+    try {
+      act(() => result.current.setContent('Pending words'));
+      const leave = new Event('beforeunload', { cancelable: true });
+      expect(window.dispatchEvent(leave)).toBe(false);
+
+      await act(async () => { window.dispatchEvent(new PopStateEvent('popstate')); });
+      expect(service.saveScene).toHaveBeenCalledWith(expect.objectContaining({ content: 'Pending words' }));
+      expect(result.current.isDirty).toBe(false);
+    } finally {
+      storage.mockRestore();
+    }
+  });
+
   it('autosaves scene content after 800ms of inactivity', async () => {
     const saveScene = vi.fn().mockImplementation(async (input) =>
       createScene({
@@ -234,7 +292,7 @@ describe('useSceneEditor save recovery', () => {
     expect(result.current.isDirty).toBe(false);
   });
 
-  it('ignores obsolete save responses when requests resolve out of order', async () => {
+  it('rebases the next save on the previous save after overlapping edits', async () => {
     const firstSave = createDeferredPromise<Scene>();
     const secondSave = createDeferredPromise<Scene>();
 
@@ -275,28 +333,24 @@ describe('useSceneEditor save recovery', () => {
       vi.advanceTimersByTime(800);
     });
 
+    expect(saveScene).toHaveBeenCalledTimes(1);
     await act(async () => {
-      secondSave.resolve(
-        createScene({
-          content: 'second version',
-          updatedAt: '2026-02-25T10:01:00.000Z',
-        }),
-      );
-      await Promise.resolve();
-      await Promise.resolve();
+      firstSave.resolve(createScene({
+        content: 'first version',
+        updatedAt: '2026-02-25T10:00:30.000Z',
+      }));
     });
 
-    expect(result.current.lastSavedAt).toBe('2026-02-25T10:01:00.000Z');
-
+    expect(saveScene).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      base: expect.objectContaining({ content: 'first version' }),
+      content: 'second version',
+    }));
+    expect(result.current.content).toBe('second version');
     await act(async () => {
-      firstSave.resolve(
-        createScene({
-          content: 'first version',
-          updatedAt: '2026-02-25T10:00:30.000Z',
-        }),
-      );
-      await Promise.resolve();
-      await Promise.resolve();
+      secondSave.resolve(createScene({
+        content: 'second version',
+        updatedAt: '2026-02-25T10:01:00.000Z',
+      }));
     });
 
     expect(result.current.lastSavedAt).toBe('2026-02-25T10:01:00.000Z');

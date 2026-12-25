@@ -121,6 +121,38 @@ describe('JSON import validation', () => {
     await expectRejectedWithoutWrites(data, 'missing entity');
   });
 
+  it.each([
+    ['entityId', 'missing entity'],
+    ['sceneId', 'missing scene'],
+  ])('rejects a Codex link with an orphaned %s before writing', async (field, message) => {
+    const data = await fixture();
+    const bible = data.bible as { sceneLinks: Record<string, string>[] };
+    bible.sceneLinks[0][field] = 'missing';
+    await expectRejectedWithoutWrites(data, message);
+  });
+
+  it.each(['scene-0', 'scene-4', 'scene-01'])('rejects non-seeded legacy suffix %s', async (suffix) => {
+    const data = await fixture();
+    const bible = data.bible as { sceneLinks: { sceneId: string }[] };
+    bible.sceneLinks[0].sceneId = `${data.project.id}-${suffix}`;
+    await expectRejectedWithoutWrites(data, 'missing scene');
+  });
+
+  it('rejects a seeded scene reference belonging to another project', async () => {
+    const data = await fixture();
+    const bible = data.bible as { sceneLinks: { sceneId: string }[] };
+    bible.sceneLinks[0].sceneId = `${importedId}-scene-1`;
+    await expectRejectedWithoutWrites(data, 'missing scene');
+  });
+
+  it('rejects a seeded scene link to a missing Codex entity', async () => {
+    const data = await fixture();
+    const bible = data.bible as { sceneLinks: { sceneId: string; entityId: string }[] };
+    bible.sceneLinks[0].sceneId = `${data.project.id}-scene-1`;
+    bible.sceneLinks[0].entityId = 'missing';
+    await expectRejectedWithoutWrites(data, 'missing entity');
+  });
+
   it('rejects duplicate scene references', async () => {
     const data = await fixture();
     const [chapter] = Object.values(data.project.chapters);
@@ -343,6 +375,51 @@ describe('JSON import round trip', () => {
     });
     expect(window.localStorage.getItem(bibleKey(data.project.id))).toBe(before[bibleKey(data.project.id)]);
     expect(data).toEqual(source);
+  });
+
+  it.each(['scen-0001-0000-0000-000000000001', 'source-scene-1'])(
+    'preserves a canonical scene and its Codex link for legacy ID %s', async (id) => {
+      const data = await fixture();
+      const [scene] = Object.values(data.project.scenes);
+      const legacyId = id.replace('source', data.project.id);
+      data.project.scenes = { [legacyId]: { ...scene, id: legacyId } };
+      data.project.chapters[data.project.chapterOrder[0]].sceneOrder = [legacyId];
+      const bible = data.bible as { sceneLinks: { sceneId: string }[] };
+      bible.sceneLinks[0].sceneId = legacyId;
+
+      const repository = new LocalProjectRepository();
+      await repository.importProject(data);
+
+      const imported = (await repository.list()).find(({ id }) => id !== data.project.id)!;
+      expect(imported.scenes[legacyId]).toMatchObject({ id: legacyId, projectId: imported.id });
+      expect(new LocalBibleRepository().listSceneLinks(imported.id)).toMatchObject([
+        { sceneId: legacyId, entityId: 'character-1', projectId: imported.id },
+      ]);
+    });
+
+  it.each([1, 2, 3])('reimports a backup containing seeded Codex scene %s', async (index) => {
+    const data = await fixture();
+    const legacyId = `${data.project.id}-scene-${index}`;
+    const bible = data.bible as { sceneLinks: { sceneId: string; notes: string }[] };
+    bible.sceneLinks[0].sceneId = legacyId;
+    bible.sceneLinks[0].notes = 'Keep this link for reassociation.';
+    const expectedLink = { id: 'link-1', entityId: 'character-1', notes: bible.sceneLinks[0].notes };
+
+    const repository = new LocalProjectRepository();
+    await repository.importProject(data);
+    const imported = (await repository.list()).find(({ id }) => id !== data.project.id)!;
+    expect(imported.scenes[legacyId]).toBeUndefined();
+    expect(new LocalBibleRepository().listSceneLinks(imported.id)).toMatchObject([
+      { ...expectedLink, sceneId: `${imported.id}-scene-${index}`, projectId: imported.id },
+    ]);
+
+    await repository.importProject(await repository.exportProject(imported.id));
+
+    const reimported = (await repository.list()).find(({ id }) => id !== data.project.id && id !== imported.id)!;
+    expect(new LocalBibleRepository().listSceneLinks(reimported.id)).toMatchObject([
+      { ...expectedLink, sceneId: `${reimported.id}-scene-${index}`, projectId: reimported.id },
+    ]);
+    expect(bible.sceneLinks[0].sceneId).toBe(legacyId);
   });
 
   it('creates independent copies on repeated import', async () => {

@@ -1,7 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { BibleService } from '@/application/bible/bible-service';
 import { BiblePageClient } from '@/components/bible/bible-page-client';
+import { LocalBibleRepository } from '@/data/bible/local-bible-repository';
 import { LocalProjectRepository } from '@/data/project/local-project-repository';
 
 describe('BiblePage', () => {
@@ -74,6 +76,41 @@ describe('BiblePage', () => {
     };
     expect(persistedData.relationships).toHaveLength(1);
     expect(persistedData.sceneLinks).toHaveLength(1);
+  });
+
+  it('reassociates an unresolved legacy scene link only after explicit selection and keeps its notes and id', async () => {
+    const user = userEvent.setup();
+    const projectRepository = new LocalProjectRepository();
+    const project = await projectRepository.create({ title: 'Novel', description: '' });
+    const replacement = await projectRepository.createScene({ projectId: project.id, title: 'The Lake' });
+    const legacy = new BibleService(new LocalBibleRepository(window.localStorage));
+    const [oldScene] = legacy.seedScenes(project.id);
+    const entity = legacy.saveEntity({ projectId: project.id, category: 'character', name: 'Aria' });
+    const link = legacy.saveSceneLink({
+      projectId: project.id,
+      sceneId: oldScene.id,
+      entityId: entity.id,
+      notes: 'Aria waits for the ferry.',
+    });
+
+    const { unmount } = render(<BiblePageClient projectId={project.id} />);
+    await screen.findByText(/Unresolved scene link/);
+    expect(screen.getByText(oldScene.id)).toBeVisible();
+    expect(screen.getByText(link.notes)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Reassociate scene' })).toBeDisabled();
+    const select = screen.getByRole('combobox', { name: 'Replacement scene' });
+    await user.selectOptions(select, replacement.id);
+    expect(new LocalBibleRepository(window.localStorage).listSceneLinks(project.id)).toEqual([link]);
+
+    await user.click(screen.getByRole('button', { name: 'Reassociate scene' }));
+    expect(screen.queryByText(/Unresolved scene link/)).not.toBeInTheDocument();
+    const persisted = new LocalBibleRepository(window.localStorage).listSceneLinks(project.id);
+    expect(persisted).toEqual([{ ...link, sceneId: replacement.id, updatedAt: expect.any(String) }]);
+
+    unmount();
+    render(<BiblePageClient projectId={project.id} />);
+    const row = (await screen.findByText(link.notes)).closest('li');
+    expect(row).toHaveTextContent('Aria in The Lake');
   });
 
   it('shows invalid id state when projectId is malformed', async () => {
