@@ -50,9 +50,9 @@ export function ModelSelectionDialog({
       ref={dialogRef}
       onClose={onClose}
       aria-labelledby="model-selection-title"
-      className="w-full max-w-xl rounded-xl border bg-card p-0 shadow-lg backdrop:bg-black/50"
+      className="w-[calc(100%-1.5rem)] max-w-xl rounded-xl border bg-card text-card-foreground p-0 shadow-lg backdrop:bg-black/50"
     >
-      <div className="flex flex-col max-h-[80vh]">
+      <div className="flex flex-col max-h-[85dvh]">
         <div className="p-4 border-b space-y-3">
           <h2 id="model-selection-title" className="text-lg font-headline font-semibold">Select model</h2>
           <label htmlFor="model-search" className="sr-only">Search models</label>
@@ -62,20 +62,20 @@ export function ModelSelectionDialog({
             placeholder="Search models…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded border bg-background px-3 py-1.5 text-sm"
+            className="w-full rounded border border-foreground/50 bg-background px-3 py-2 text-base text-foreground placeholder:text-foreground/75"
             autoFocus
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-2 min-h-[200px]">
+        <div className="flex-1 overflow-y-auto p-4 space-y-2 min-h-0">
           {isLoading ? (
-            <p className="text-sm text-muted-foreground text-center py-8">Loading models…</p>
+            <p className="text-sm text-card-foreground/80 text-center py-8">Loading models…</p>
           ) : null}
           {error ? (
-            <p className="text-sm text-destructive text-center py-8">{error}</p>
+            <p className="text-sm text-red-800 dark:text-red-300 text-center py-8">{error}</p>
           ) : null}
           {!isLoading && !error && filtered.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-8">No models found.</p>
+            <p className="text-sm text-card-foreground/80 text-center py-8">No models found.</p>
           ) : null}
           {!isLoading && !error
             ? visible.map((model) => (
@@ -88,7 +88,7 @@ export function ModelSelectionDialog({
               ))
             : null}
           {hiddenCount > 0 ? (
-            <p className="text-xs text-muted-foreground text-center py-2">
+            <p className="text-xs text-card-foreground/80 text-center py-2">
               {hiddenCount} more models — refine your search to narrow results.
             </p>
           ) : null}
@@ -98,7 +98,7 @@ export function ModelSelectionDialog({
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-border px-3 py-1.5 text-sm hover:bg-muted"
+            className="rounded border border-foreground/50 px-4 py-2 text-sm hover:bg-muted"
           >
             Cancel
           </button>

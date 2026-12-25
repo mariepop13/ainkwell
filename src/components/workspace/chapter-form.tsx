@@ -44,7 +44,7 @@ export function ChapterForm({
   return (
     <form
       onSubmit={(e) => { void handleSubmit(e); }}
-      className="flex items-center gap-3"
+      className="flex flex-wrap items-center gap-3"
     >
       <input
         type="text"
@@ -55,12 +55,12 @@ export function ChapterForm({
         maxLength={120}
         required
         autoFocus
-        className="flex-1 rounded-md border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+        className="min-w-0 basis-full sm:flex-1 rounded-md border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
       />
       <button
         type="submit"
         disabled={isSubmitting || !title.trim()}
-        className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
+        className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
       >
         {isSubmitting ? '…' : submitLabel}
       </button>

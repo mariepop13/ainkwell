@@ -41,14 +41,14 @@ export function SessionTimer({ isRunning, elapsedSeconds, onStart, onStop }: Ses
   return (
     <div className="space-y-3 rounded-lg border p-4">
       <h2 className="text-lg font-headline font-semibold">Writing Session</h2>
-      <div className="flex items-center gap-4">
-        <span className="font-mono text-3xl tabular-nums">{formatDuration(elapsedSeconds)}</span>
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="whitespace-nowrap font-mono text-3xl tabular-nums">{formatDuration(elapsedSeconds)}</span>
         {isRunning ? (
           <button
             type="button"
             onClick={() => { void handleStop(); }}
             disabled={isStopping}
-            className="inline-flex rounded-md border bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex rounded-md border bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground disabled:cursor-not-allowed"
           >
             {isStopping ? 'Stopping...' : 'Stop session'}
           </button>
