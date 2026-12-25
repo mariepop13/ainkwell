@@ -13,7 +13,7 @@ export default function HomePage(): ReactElement {
           </p>
           <p>Workspace is ready for local project management.</p>
           <p>
-            <Link className="font-medium text-primary underline" href="/workspace">
+            <Link className="touch-link font-medium text-primary underline" href="/workspace">
               Open Project Workspace
             </Link>
           </p>

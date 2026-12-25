@@ -22,7 +22,7 @@ export function CodexContextPanel({ entities }: Props): ReactElement {
   if (entities.length === 0) return <></>;
 
   return (
-    <div className="w-64 shrink-0 border-l border-border bg-card">
+    <div className="w-full md:w-64 shrink-0 border-t md:border-t-0 md:border-l border-border bg-card">
       <button
         aria-controls="codex-panel-content"
         aria-expanded={isOpen}
@@ -31,7 +31,7 @@ export function CodexContextPanel({ entities }: Props): ReactElement {
         type="button"
       >
         <span>Codex ({entities.length})</span>
-        <span aria-hidden="true" className="text-muted-foreground">{isOpen ? '▶' : '◀'}</span>
+        <span aria-hidden="true">{isOpen ? '▶' : '◀'}</span>
       </button>
       {isOpen && (
         <div className="space-y-2 overflow-y-auto px-3 pb-4" id="codex-panel-content" style={{ maxHeight: 'calc(100vh - 120px)' }}>

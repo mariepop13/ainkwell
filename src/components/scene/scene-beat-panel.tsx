@@ -75,7 +75,7 @@ export const SceneBeatPanel = memo(function SceneBeatPanel({
             <div className="mb-1 flex items-center justify-between">
               <p className="text-xs font-medium text-muted-foreground">Beats</p>
               <button
-                className="text-xs text-primary hover:underline disabled:opacity-50"
+                className="rounded border px-2 text-xs text-primary hover:underline"
                 disabled={beats.length >= maxBeatsPerScene}
                 onClick={addBeat}
                 type="button"
@@ -98,7 +98,7 @@ export const SceneBeatPanel = memo(function SceneBeatPanel({
                   </select>
                   <input
                     aria-label={`Beat ${index + 1} content`}
-                    className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+                    className="min-w-0 flex-1 rounded border border-border bg-background px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
                     maxLength={200}
                     onChange={(event) => updateBeat(beat.id, { content: event.target.value })}
                     placeholder="Describe this beat…"
@@ -107,7 +107,7 @@ export const SceneBeatPanel = memo(function SceneBeatPanel({
                   />
                   <button
                     aria-label={`Remove beat ${index + 1}`}
-                    className="text-xs text-muted-foreground hover:text-destructive"
+                    className="size-8 shrink-0 p-0 text-xs text-destructive"
                     onClick={() => removeBeat(beat.id)}
                     type="button"
                   >

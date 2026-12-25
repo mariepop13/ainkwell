@@ -119,7 +119,7 @@ export function ChapterColumn({
         ))}
 
         {scenes.length === 0 ? (
-          <li className="h-10 rounded border-2 border-dashed border-muted-foreground/20 flex items-center justify-center text-xs text-muted-foreground/50">
+          <li className="h-10 rounded border-2 border-dashed border-muted-foreground/20 flex items-center justify-center text-xs text-muted-foreground">
             Drop scenes here
           </li>
         ) : null}
@@ -139,7 +139,7 @@ export function ChapterColumn({
           <button
             type="button"
             onClick={() => { setIsAddingScene(true); }}
-            className="text-xs text-muted-foreground hover:text-primary transition-colors"
+            className="text-xs font-medium transition-colors"
           >
             + Add scene
           </button>

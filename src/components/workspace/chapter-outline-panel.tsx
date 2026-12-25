@@ -1,3 +1,4 @@
+import { ArrowUp, ArrowDown, ChevronDown, Pencil, X } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
 import { useState } from 'react';
@@ -56,17 +57,17 @@ function SceneRow({
   actions: ChapterActions;
 }): ReactElement {
   return (
-    <div className="flex items-center gap-3 py-1.5 pl-4 text-sm">
-      <span className="flex flex-col flex-1 min-w-0">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t py-2 text-sm sm:pl-4">
+      <span className="flex min-w-0 basis-full flex-col sm:flex-1">
         <span className="truncate text-muted-foreground">{scene.title}</span>
         {scene.synopsis ? (
-          <span className="truncate text-xs text-muted-foreground/60">{scene.synopsis}</span>
+          <span className="truncate text-xs text-muted-foreground">{scene.synopsis}</span>
         ) : null}
       </span>
       <span className="text-xs text-muted-foreground">{formatProjectDate(scene.updatedAt)}</span>
       <span className="text-xs text-muted-foreground">{statusLabel[scene.status]}</span>
       {chapters.length > 1 ? (
-        <label className="flex items-center gap-1 text-xs text-muted-foreground">
+        <label className="flex min-w-40 max-w-full flex-1 items-center gap-1 whitespace-nowrap text-xs sm:flex-initial text-muted-foreground">
           Move to
           <select
             aria-label="Move to chapter"
@@ -74,7 +75,7 @@ function SceneRow({
             onChange={(e) => {
               void actions.moveSceneToChapter(scene.id, e.target.value);
             }}
-            className="border rounded px-1.5 py-0.5 bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+            className="min-w-0 max-w-48 flex-1 border rounded-md px-3 py-2 bg-background focus:outline-none focus:ring-1 focus:ring-ring"
           >
             <option value="" disabled>—</option>
             {chapters
@@ -89,7 +90,7 @@ function SceneRow({
       ) : null}
       <Link
         href={`/workspace/${projectId}/scene/${scene.id}`}
-        className="text-xs text-primary hover:underline whitespace-nowrap"
+        className="rounded-md bg-secondary px-3 py-2 text-xs font-medium whitespace-nowrap"
       >
         Open
       </Link>
@@ -133,13 +134,13 @@ function ChapterRow({
 
   return (
     <li className="border-t py-3">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-muted-foreground w-5 text-right shrink-0">
           {chapterIndex + 1}.
         </span>
 
         {isRenaming ? (
-          <div className="flex-1">
+          <div className="min-w-0 flex-1 basis-3/4">
             <ChapterForm
               initialTitle={chapter.title}
               submitLabel="Save"
@@ -148,60 +149,64 @@ function ChapterRow({
             />
           </div>
         ) : (
-          <button
-            type="button"
-            onClick={() => { setIsExpanded((prev) => !prev); }}
-            className="flex-1 text-left font-medium text-sm hover:text-primary transition-colors"
-          >
-            {chapter.title}
-          </button>
+          <div className="min-w-0 flex-1 basis-3/4 sm:basis-0">
+            <button
+              type="button"
+              aria-expanded={isExpanded}
+              onClick={() => { setIsExpanded((prev) => !prev); }}
+              className="flex max-w-full items-center gap-2 text-left text-sm font-medium transition-colors"
+            >
+              <ChevronDown aria-hidden="true" size={16} className={isExpanded ? 'shrink-0' : 'shrink-0 -rotate-90'} />
+              <span className="min-w-0 break-words">{chapter.title}</span>
+            </button>
+          </div>
         )}
 
         <span className="text-xs text-muted-foreground shrink-0">
           {chapter.sceneCount} sc · {chapter.wordCount.toLocaleString()} w
         </span>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="ml-auto flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={() => { void actions.reorderChapter(chapter.id, 'up'); }}
             disabled={isFirst}
             aria-label="Move chapter up"
-            className="w-5 h-5 flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-30 text-xs"
+            className="size-11 lg:size-8 rounded-md border p-0 flex items-center justify-center text-foreground hover:bg-muted text-base"
           >
-            <span aria-hidden="true">↑</span>
+            <ArrowUp aria-hidden="true" size={16} />
           </button>
           <button
             type="button"
             onClick={() => { void actions.reorderChapter(chapter.id, 'down'); }}
             disabled={isLast}
             aria-label="Move chapter down"
-            className="w-5 h-5 flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-30 text-xs"
+            className="size-11 lg:size-8 rounded-md border p-0 flex items-center justify-center text-foreground hover:bg-muted text-base"
           >
-            <span aria-hidden="true">↓</span>
+            <ArrowDown aria-hidden="true" size={16} />
           </button>
           <button
             type="button"
             onClick={() => { setIsRenaming(true); }}
             aria-label="Rename chapter"
-            className="w-5 h-5 flex items-center justify-center text-muted-foreground hover:text-foreground text-xs"
+            className="size-11 lg:size-8 rounded-md border p-0 flex items-center justify-center text-foreground hover:bg-muted text-base"
           >
-            <span aria-hidden="true">✎</span>
+            <Pencil aria-hidden="true" size={16} />
           </button>
           <button
             type="button"
             onClick={() => { void actions.deleteChapter(chapter.id); }}
             disabled={isOnlyChapter}
             aria-label="Delete chapter"
-            className="w-5 h-5 flex items-center justify-center text-muted-foreground hover:text-destructive disabled:opacity-30 text-xs"
+            className="size-11 lg:size-8 rounded-md border p-0 flex items-center justify-center text-destructive hover:bg-destructive/10 text-base"
           >
-            <span aria-hidden="true">✕</span>
+            <X aria-hidden="true" size={16} />
           </button>
         </div>
       </div>
 
       {isExpanded ? (
-        <div className="mt-1 pl-5">
+        <div className="mt-1 sm:pl-5">
           {orderedScenes.length === 0 ? (
             <p className="text-xs text-muted-foreground italic py-1">No scenes in this chapter.</p>
           ) : (
@@ -232,7 +237,7 @@ function ChapterRow({
             <button
               type="button"
               onClick={() => { setIsAddingScene(true); }}
-              className="mt-1 text-xs text-muted-foreground hover:text-primary transition-colors"
+              className="mt-1 text-xs font-medium transition-colors"
             >
               + Add scene
             </button>

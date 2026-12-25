@@ -76,21 +76,21 @@ export function SceneCard({
 
   return (
     <div
-      draggable
+      draggable={!isEditing}
       data-index={index}
       onDragStart={handleDragStart}
       onDragEnd={onDragEnd}
       onClick={() => { if (!isEditing) { onEditStart(scene.id); } }}
-      role="button"
-      tabIndex={0}
-      onKeyDown={handleKeyDown}
-      aria-label={`Scene: ${scene.title}. Press Enter to edit, Arrow Up or Down to reorder.`}
-      className="rounded-md border bg-card p-3 cursor-grab active:cursor-grabbing hover:border-primary/50 transition-colors"
+      role={isEditing ? 'group' : 'button'}
+      tabIndex={isEditing ? undefined : 0}
+      onKeyDown={isEditing ? undefined : handleKeyDown}
+      aria-label={isEditing ? scene.title : `Scene: ${scene.title}. Press Enter to edit, Arrow Up or Down to reorder.`}
+      className={`rounded-md border bg-card p-3 transition-colors ${isEditing ? '' : 'cursor-grab active:cursor-grabbing'}`}
     >
       <div className="flex items-start gap-2">
         <GripVertical
           size={14}
-          className="mt-0.5 shrink-0 text-muted-foreground/50"
+          className="mt-0.5 shrink-0 text-inherit"
           aria-hidden="true"
         />
         <div className="flex-1 min-w-0">
@@ -99,7 +99,7 @@ export function SceneCard({
             <span className="text-sm font-medium truncate">{scene.title}</span>
           </div>
           {scene.synopsis && !isEditing ? (
-            <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+            <p className="mt-1 text-xs text-inherit leading-relaxed">
               {truncateSynopsis(scene.synopsis)}
             </p>
           ) : null}

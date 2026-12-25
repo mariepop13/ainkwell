@@ -45,7 +45,18 @@ function ImportProjectButton({ onSuccess }: { onSuccess: () => void }): ReactEle
       onSuccess();
     } catch (error: unknown) {
       console.error('Project import failed.', error);
-      setError('Invalid backup file. Make sure it is a valid Ainkwell JSON export.');
+      if (error instanceof AggregateError) {
+        setError(
+          'Import failed and recovery could not be completed. Some imported data may remain. ' +
+          'Keep your backup and reload to check your projects before importing again.',
+        );
+      } else if (error instanceof DOMException && error.name === 'QuotaExceededError') {
+        setError(
+          'Not enough browser storage to import this project. Keep your backup and free up space before retrying.',
+        );
+      } else {
+        setError('Invalid backup file. Make sure it is a valid Ainkwell JSON export.');
+      }
     } finally {
       setImporting(false);
       if (fileInputRef.current) fileInputRef.current.value = '';

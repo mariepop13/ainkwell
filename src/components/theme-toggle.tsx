@@ -1,5 +1,6 @@
 'use client';
 
+import { Moon, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
@@ -31,11 +32,11 @@ export function ThemeToggle(): ReactElement {
   return (
     <button
       aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-      className="fixed bottom-4 right-4 z-50 rounded-full border border-border bg-card p-2 text-sm text-muted-foreground shadow-md transition-colors hover:bg-accent hover:text-accent-foreground"
+      className="fixed bottom-4 right-4 z-50 rounded-full border border-border bg-card p-3 text-sm text-foreground shadow-md transition-colors hover:bg-accent hover:text-accent-foreground"
       onClick={toggleTheme}
       type="button"
     >
-      <span aria-hidden="true">{theme === 'dark' ? '☀️' : '🌙'}</span>
+      {theme === 'dark' ? <Sun aria-hidden="true" size={18} /> : <Moon aria-hidden="true" size={18} />}
     </button>
   );
 }
