@@ -85,7 +85,7 @@ export const projectStoreSchema = z
     id: legacyProjectIdSchema,
     title: z.string().min(1),
     sceneOrder: z.array(sceneIdSchema),
-    scenes: z.record(legacySceneSchema),
+    scenes: z.record(z.string(), legacySceneSchema),
   })
   .superRefine((value, context) => {
     const orderedIds = validateSceneOrder(value.sceneOrder, value.scenes, context);
@@ -157,7 +157,7 @@ function validateSceneRecords(
 
 export const workspaceStoreSchema = z.object({
   version: z.literal(1),
-  projects: z.record(projectStoreSchema),
+  projects: z.record(z.string(), projectStoreSchema),
 });
 
 export type WorkspaceStoreV1 = z.infer<typeof workspaceStoreSchema>;

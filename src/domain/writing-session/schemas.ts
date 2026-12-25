@@ -20,7 +20,7 @@ export const projectSessionDataSchema = z.object({
 
 export const sessionStorageSchema = z.object({
   version: z.literal(1),
-  projects: z.record(projectSessionDataSchema).default({}),
+  projects: z.record(z.string(), projectSessionDataSchema).default({}),
 });
 
 export const startSessionInputSchema = z.object({

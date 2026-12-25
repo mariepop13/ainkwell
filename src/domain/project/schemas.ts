@@ -97,8 +97,8 @@ export const writingProjectSchema = z
     stats: projectStatsSchema,
     settings: projectSettingsSchema,
     chapterOrder: z.array(chapterIdSchema),
-    chapters: z.record(projectChapterSchema),
-    scenes: z.record(projectSceneSchema),
+    chapters: z.record(z.string(), projectChapterSchema),
+    scenes: z.record(z.string(), projectSceneSchema),
   })
   .superRefine((value, context) => {
     const orderedSceneIds = validateChapterSceneGraph(value, context);
@@ -226,7 +226,7 @@ const legacyV2WritingProjectSchema = z.object({
   stats: projectStatsSchema,
   settings: projectSettingsSchema,
   sceneOrder: z.array(sceneIdSchema),
-  scenes: z.record(projectSceneSchema),
+  scenes: z.record(z.string(), projectSceneSchema),
 });
 
 export const legacyProjectStorageSchema = z.object({
