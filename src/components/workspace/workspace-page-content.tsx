@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 
 import { ExportService } from '@/application/export/export-service';
 import { LocalProjectRepository } from '@/data/project/local-project-repository';
+import { MissingCodexLinkReferenceError } from '@/domain/project/import-error';
 import type { ProjectExport } from '@/domain/project/types';
 import { ProjectCard } from '@/components/workspace/project-card';
 import { ProjectForm, type ProjectFormValues } from '@/components/workspace/project-form';
@@ -45,7 +46,9 @@ function ImportProjectButton({ onSuccess }: { onSuccess: () => void }): ReactEle
       onSuccess();
     } catch (error: unknown) {
       console.error('Project import failed.', error);
-      if (error instanceof AggregateError) {
+      if (error instanceof MissingCodexLinkReferenceError) {
+        setError(`Import canceled. ${error.message}`);
+      } else if (error instanceof AggregateError) {
         setError(
           'Import failed and recovery could not be completed. Some imported data may remain. ' +
           'Keep your backup and reload to check your projects before importing again.',
