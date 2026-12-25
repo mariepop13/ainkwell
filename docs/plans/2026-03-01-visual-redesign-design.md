@@ -8,7 +8,7 @@
 
 ## Context
 
-The current UI is a default shadcn/Tailwind boilerplate. The goal is a distinctive, minimalist-with-style aesthetic suited to a literary writing app that will eventually support AI features (à la NovelCrafter).
+The current UI is a default shadcn/Tailwind boilerplate. The goal is a distinctive, minimalist-with-style aesthetic suited to a literary writing app that will eventually support optional AI assistance for drafting scenes.
 
 ---
 
