@@ -38,6 +38,7 @@ export type SceneLoadResult =
   | {
       state: 'ready';
       scene: Scene;
+      projectLanguage: string;
       previousSceneId: string | null;
       nextSceneId: string | null;
     };
@@ -65,9 +66,10 @@ export class SceneEditorService implements SceneEditorServicePort {
   public constructor(private readonly projectRepository: ProjectRepository) {}
 
   public async loadScene(input: LoadSceneInput): Promise<SceneLoadResult> {
-    const scenes = await this.getProjectScenes(input.projectId);
+    const project = await this.projectRepository.getById(input.projectId);
+    const scenes = project ? await this.getProjectScenes(input.projectId) : null;
 
-    if (!scenes) {
+    if (!project || !scenes) {
       return {
         state: 'project-not-found',
         scene: null,
@@ -99,6 +101,7 @@ export class SceneEditorService implements SceneEditorServicePort {
     return {
       state: 'ready',
       scene,
+      projectLanguage: project.settings.language,
       previousSceneId: scenes[sceneIndex - 1]?.id ?? null,
       nextSceneId: scenes[sceneIndex + 1]?.id ?? null,
     };

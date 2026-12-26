@@ -1,9 +1,11 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createSceneDraftService } from '@/application/ai/create-scene-draft-service';
 import type { SceneEditorServicePort } from '@/application/scene/scene-editor-service';
 import type { BibleService } from '@/application/bible/bible-service';
 import { SceneEditorShell } from '@/components/scene/scene-editor-shell';
+import { LocalProjectRepository } from '@/data/project/local-project-repository';
 import type { Scene } from '@/domain/scene/types';
 
 const createScene = (overrides: Partial<Scene> = {}): Scene => ({
@@ -25,6 +27,7 @@ const createServiceDouble = (options: {
 }): SceneEditorServicePort => ({
   loadScene: vi.fn().mockResolvedValue({
     state: 'ready',
+    projectLanguage: 'en',
     scene: createScene(),
     previousSceneId: null,
     nextSceneId: 'scene-2',
@@ -68,6 +71,36 @@ describe('SceneEditorShell', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.clearAllMocks();
+  });
+
+  it.each(['fr', 'en'])('generates a draft in the saved project language %s', async (language) => {
+    const repository = new LocalProjectRepository();
+    const project = await repository.create({
+      title: 'Draft language fixture',
+      description: '',
+      settings: { language },
+    });
+    const [scene] = await repository.listScenes({ projectId: project.id });
+    if (!scene) throw new Error('Fixture scene is missing');
+    const draftService = createSceneDraftService();
+    const generateDraft = vi.spyOn(draftService, 'generateDraft').mockResolvedValue({
+      state: 'success', draft: 'Synthetic draft.',
+    });
+    const view = render(
+      <SceneEditorShell projectId={project.id} sceneId={scene.id} draftService={draftService} />,
+    );
+
+    try {
+      fireEvent.click(await screen.findByRole('button', { name: 'Scene Plan' }));
+      fireEvent.change(screen.getByLabelText('Synopsis'), { target: { value: 'A fictional synopsis.' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Generate Draft' }));
+      expect(generateDraft).toHaveBeenCalledOnce();
+      expect(generateDraft).toHaveBeenCalledWith(expect.objectContaining({ language }));
+      await waitFor(() => expect(screen.getByLabelText('Markdown content')).toHaveValue('Synthetic draft.'));
+    } finally {
+      view.unmount();
+      await repository.remove(project.id);
+    }
   });
 
   it('updates word count when scene content changes', async () => {

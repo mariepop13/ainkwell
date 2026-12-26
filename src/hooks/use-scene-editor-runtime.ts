@@ -16,6 +16,7 @@ export type SceneEditorLoadState =
 
 export type SceneViewState = {
   scene: Scene | null;
+  projectLanguage: string | null;
   content: string;
   status: SceneStatus;
   synopsis: string;
@@ -73,12 +74,14 @@ type ApplyLoadedInput = {
   runtimeRefs: SceneRuntimeRefs;
   replaceViewState: ViewStateReplacer;
   scene: Scene;
+  projectLanguage: string;
   previousSceneId: string | null;
   nextSceneId: string | null;
 };
 
 export const initialViewState: SceneViewState = {
   scene: null,
+  projectLanguage: null,
   content: '',
   status: 'draft',
   synopsis: '',
@@ -180,7 +183,7 @@ export const applyUnavailableScene = (
 };
 
 export const applyLoadedScene = (input: ApplyLoadedInput): void => {
-  const { runtimeRefs, replaceViewState, scene, previousSceneId, nextSceneId } = input;
+  const { runtimeRefs, replaceViewState, scene, projectLanguage, previousSceneId, nextSceneId } = input;
 
   const stored = readSceneEdits(scene);
   const recovery = readSceneDraft({ projectId: scene.projectId, sceneId: scene.id });
@@ -199,6 +202,7 @@ export const applyLoadedScene = (input: ApplyLoadedInput): void => {
 
   replaceViewState({
     scene,
+    projectLanguage,
     ...edits,
     isDirty,
     isSaving: false,
