@@ -25,7 +25,7 @@ The OpenRouter API key is also stored in local browser storage. When an AI draft
 
 ### Prerequisites
 
-- Node.js 20.x
+- Node.js 20.19+ on the 20.x line, or Node.js 22.12+
 - npm
 
 The GitHub Actions workflows use the latest available Node.js 20.x release.

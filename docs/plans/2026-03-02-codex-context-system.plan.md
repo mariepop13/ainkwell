@@ -362,4 +362,4 @@ const systemPrompt = [
 ].join('\n');
 ```
 
-This is exactly how NovelCrafter injects Codex entries into its AI context window.
+The scene drafting prompt includes matching story bible entries as context.

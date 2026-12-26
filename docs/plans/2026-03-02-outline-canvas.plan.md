@@ -4,9 +4,8 @@ overview: |
   The Outline Canvas is a storyboard-style view where a writer can see every chapter and its
   scenes laid out as cards in a horizontal swim-lane layout. Scenes can be dragged between
   chapters, reordered within a chapter, and edited inline (title, status, synopsis) without
-  leaving the canvas. This is the iconic NovelCrafter feature — the bird's-eye view of an
-  entire manuscript's structure — and it gives writers a spatial mental model of their work
-  that the linear chapter-outline panel cannot provide.
+  leaving the canvas. This gives writers a visual overview of the manuscript alongside the
+  linear chapter outline.
 todos:
   - id: 1
     content: "Add reorderScene operation to ProjectRepository interface and LocalProjectRepository"
