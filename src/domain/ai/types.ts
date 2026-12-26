@@ -27,5 +27,6 @@ export type SceneDraftRequest = {
 
 export type SceneDraftResult =
   | { state: 'success'; draft: string }
+  | { state: 'incomplete' }
   | { state: 'no-api-key' }
   | { state: 'api-error'; message: string };

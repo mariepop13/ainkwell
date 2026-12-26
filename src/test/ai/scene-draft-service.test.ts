@@ -49,10 +49,10 @@ function buildRequest(overrides: Partial<SceneDraftRequest> = {}): SceneDraftReq
   };
 }
 
-function makeOkResponse(content: string): Response {
+function makeOkResponse(content: string, finishReason?: 'stop' | 'length'): Response {
   return new Response(
     JSON.stringify({
-      choices: [{ message: { content } }],
+      choices: [{ message: { content }, finish_reason: finishReason }],
     }),
     { status: 200 },
   );
@@ -80,10 +80,48 @@ describe('SceneDraftService', () => {
   it('returns success with draft content on 200 response', async () => {
     const { service, aiService } = createService();
     aiService.saveKey('sk-valid-key');
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(makeOkResponse('Once upon a time...')));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(makeOkResponse('Once upon a time...', 'stop')));
 
     const result = await service.generateDraft(buildRequest());
     expect(result).toEqual({ state: 'success', draft: 'Once upon a time...' });
+  });
+
+  it.each(['A partial draft', ''])('returns incomplete for a length-limited response (%s)', async (content) => {
+    const { service, aiService } = createService();
+    aiService.saveKey('synthetic-key');
+    const fetchMock = vi.fn().mockResolvedValue(makeOkResponse(content, 'length'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(service.generateDraft(buildRequest())).resolves.toEqual({ state: 'incomplete' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['fr', 'Un seul paragraphe sur un phare.'],
+    ['en', 'One short paragraph about a lighthouse.'],
+  ])('preserves an explicit synopsis length and beat order in %s', async (language, synopsis) => {
+    const { service, aiService } = createService();
+    aiService.saveKey('synthetic-key');
+    const fetchMock = vi.fn().mockResolvedValue(makeOkResponse('A draft.', 'stop'));
+    vi.stubGlobal('fetch', fetchMock);
+    const beats = [
+      buildBeat({ type: 'setup', content: 'The light goes out.' }),
+      buildBeat({ type: 'resolution', content: 'The keeper relights it.' }),
+    ];
+
+    await service.generateDraft(buildRequest({ language, synopsis, beats }));
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as {
+      max_tokens: number; messages: Array<{ role: string; content: string }>;
+    };
+    const user = body.messages.find(message => message.role === 'user')?.content;
+    expect(body.max_tokens).toBe(2000);
+    expect(user).toContain(synopsis);
+    expect(user).toContain('Follow any explicit length in the synopsis');
+    expect(user).toContain('- [setup] The light goes out.\n- [resolution] The keeper relights it.');
+    expect(user).toContain(`Write the scene in ${language}.`);
+    expect(user).not.toContain('full scene');
   });
 
   it('returns api-error on 401 response with message', async () => {
