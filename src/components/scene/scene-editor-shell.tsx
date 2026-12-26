@@ -401,7 +401,7 @@ export function SceneEditorShell(props: SceneEditorShellProps): ReactElement {
   return (
     <SceneEditorLoadedView
       projectId={props.projectId}
-      language={props.language ?? 'en'}
+      language={props.language ?? sceneEditor.projectLanguage ?? 'en'}
       backTo={props.backTo ?? 'workspace'}
       sceneEditor={sceneEditor}
       onSessionStart={startSession}

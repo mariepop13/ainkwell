@@ -38,6 +38,7 @@ type UseSceneEditorInput = {
 
 export type UseSceneEditorResult = {
   scene: Scene | null;
+  projectLanguage: string | null;
   content: string;
   status: SceneStatus;
   synopsis: string;
@@ -263,6 +264,7 @@ async function loadSceneState(
       runtimeRefs,
       replaceViewState,
       scene: result.scene,
+      projectLanguage: result.projectLanguage,
       previousSceneId: result.previousSceneId,
       nextSceneId: result.nextSceneId,
     });
@@ -380,6 +382,7 @@ export function useSceneEditor(input: UseSceneEditorInput): UseSceneEditorResult
 
   return {
     scene: viewState.scene,
+    projectLanguage: viewState.projectLanguage,
     content: viewState.content,
     status: viewState.status,
     synopsis: viewState.synopsis,
