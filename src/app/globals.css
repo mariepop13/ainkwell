@@ -4,59 +4,90 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
-    --primary: 262 84% 60%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
-    --destructive: 0 84.2% 60.2%;
+    --font-inter: 'Avenir Next', 'Segoe UI', 'Helvetica Neue', arial, sans-serif;
+    --font-playfair: georgia, 'Times New Roman', serif;
+    --font-lora: georgia, 'Times New Roman', serif;
+    --background: 36 20% 97%;
+    --foreground: 25 15% 12%;
+    --card: 36 15% 94%;
+    --card-foreground: 25 15% 12%;
+    --popover: 36 20% 97%;
+    --popover-foreground: 25 15% 12%;
+    --primary: 40 80% 50%;
+    --primary-foreground: 25 15% 8%;
+    --secondary: 36 10% 90%;
+    --secondary-foreground: 25 15% 20%;
+    --muted: 36 10% 88%;
+    --muted-foreground: 25 10% 34%;
+    --accent: 40 55% 92%;
+    --accent-foreground: 25 15% 12%;
+    --destructive: 355 76% 32%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 262 84% 60%;
-    --radius: 0.5rem;
-    --chart-1: 220 70% 50%;
+    --border: 36 12% 86%;
+    --input: 36 12% 86%;
+    --control-edge: 28 14% 39%;
+    --button-primary: #905906;
+    --button-primary-hover: #764606;
+    --button-secondary: #645546;
+    --button-secondary-hover: #493e33;
+    --button-danger: #9b4449;
+    --button-danger-hover: #843339;
+    --button-ink: #fff;
+    --button-disabled: #696560;
+    --button-disabled-edge: #524d46;
+    --button-focus: #603700;
+    --action-ink: 32 92% 24%;
+    --ring: 32 92% 24%;
+    --radius: 0.375rem;
+    --chart-1: 40 80% 50%;
     --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
+    --chart-3: 25 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
   }
 
   .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 10%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 262 84% 60%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 262 84% 60%;
+    --background: 25 12% 9%;
+    --foreground: 36 20% 92%;
+    --card: 25 10% 13%;
+    --card-foreground: 36 20% 92%;
+    --popover: 25 12% 9%;
+    --popover-foreground: 36 20% 92%;
+    --primary: 40 75% 55%;
+    --primary-foreground: 25 15% 8%;
+    --secondary: 25 8% 17%;
+    --secondary-foreground: 36 20% 92%;
+    --muted: 25 8% 17%;
+    --muted-foreground: 36 12% 73%;
+    --accent: 25 8% 17%;
+    --accent-foreground: 36 20% 92%;
+    --destructive: 4 98% 76%;
+    --destructive-foreground: 0 40% 10%;
+    --border: 25 8% 20%;
+    --input: 25 8% 20%;
+    --control-edge: 34 17% 63%;
+    --button-primary: #f1b842;
+    --button-primary-hover: #ffd476;
+    --button-secondary: #b9ac99;
+    --button-secondary-hover: #ded0ba;
+    --button-danger: #ad5053;
+    --button-danger-hover: #b15a5b;
+    --button-ink: #171411;
+    --button-disabled: #796f66;
+    --button-disabled-edge: #ccc0ae;
+    --button-focus: #ffe29d;
+    --action-ink: 40 90% 70%;
+    --ring: 40 90% 70%;
   }
 }
 
 @layer base {
   * {
     @apply border-border;
+  }
+
+  button {
+    @apply rounded-md px-3 py-1.5;
   }
 
   body {
@@ -70,6 +101,115 @@
   h4,
   h5,
   h6 {
-    font-family: var(--font-space-grotesk);
+    font-family: var(--font-playfair);
   }
+}
+
+@media (max-width: 1023px) {
+  main {
+    overflow-wrap: anywhere;
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+
+  main :is(input:not([type=checkbox], [type=radio]), textarea, select) {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 1rem;
+  }
+}
+
+/* Size actions by function, independently of the HTML element or display utility. */
+:is(button, a.border, a.bg-secondary, a.bg-primary, select, input:not([type=checkbox], [type=radio], [type=hidden])) {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+
+:is(a.border, a.bg-secondary, a.bg-primary, button.inline-flex) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Keep standalone navigation targets touch-sized without altering links inside prose. */
+a.touch-link,
+:where(main, nav, header, footer, .flex, .grid) > a:not(.border, .bg-secondary, .bg-primary) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+
+:is(select, input, textarea).border {
+  border-color: hsl(var(--control-edge));
+}
+
+:is(input, textarea)::placeholder {
+  color: hsl(var(--muted-foreground));
+  opacity: 1;
+}
+
+a.text-primary, a.hover\:text-primary:hover {
+  color: hsl(var(--action-ink));
+}
+
+:is(button, a):is(.bg-primary, .bg-secondary) {
+  border-width: 1px;
+}
+
+/* Keep plain text links separate from actions styled as buttons. */
+:is(button, [role="button"], a.border, a.bg-secondary, a.bg-primary) {
+  --fill: var(--button-secondary);
+  --hover-fill: var(--button-secondary-hover);
+  --label: var(--button-ink);
+  background-color: var(--fill);
+  border-color: var(--fill);
+  color: var(--label);
+}
+
+:is(button, a).bg-primary,
+button[aria-pressed="true"] {
+  --fill: var(--button-primary);
+  --hover-fill: var(--button-primary-hover);
+}
+
+/* Disclosure controls have quieter surfaces than action buttons. */
+button[aria-expanded] {
+  --fill: #766856;
+  --hover-fill: #625341;
+  --label: white;
+}
+
+.dark button[aria-expanded] {
+  --fill: #796b59;
+  --hover-fill: #806f60;
+}
+
+button:is(.text-destructive, .bg-destructive) {
+  --fill: var(--button-danger);
+  --hover-fill: var(--button-danger-hover);
+  --label: white;
+}
+
+:is(button:enabled, [role="button"], a.border, a.bg-secondary, a.bg-primary):hover {
+  background-color: var(--hover-fill);
+  border-color: var(--hover-fill);
+  color: var(--label);
+}
+
+:is(button:enabled, [role="button"], a):active {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+:is(button, [role="button"], a, input, textarea, select):focus-visible {
+  outline: 3px solid var(--button-focus);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  color: white;
+  background-color: var(--button-disabled);
+  border-color: var(--button-disabled-edge);
+  border-style: dashed;
+  text-decoration: none;
 }
