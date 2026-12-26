@@ -21,3 +21,4 @@ First stable release of Ainkwell, a writing workspace that keeps projects in the
 
 - Update Next.js, Sharp, the validation library and the development toolchain. The release lockfile was checked with npm audit for both production dependencies and the full tree.
 - For local development use Node.js 20.19+ on the 20.x line, or Node.js 22.12+. GitHub Actions validates on Node 20.x.
+- A live OpenRouter check on a fictional scene displayed the generated draft in the editor. One request to `google/gemma-4-26b-a4b-it:free` returned HTTP 200, with 83 input tokens, 60 output tokens, and a reported cost of $0.00.
