@@ -1,36 +1,49 @@
 import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
-import { Inter, Merriweather, Space_Grotesk } from 'next/font/google';
+import type { ReactElement, ReactNode } from 'react';
+import { Inter, Lora, Playfair_Display } from 'next/font/google';
+import Script from 'next/script';
+import { ThemeToggle } from '@/components/theme-toggle';
 import './globals.css';
-import { FirebaseClientProvider } from '@/firebase/client-provider';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-const spaceGrotesk = Space_Grotesk({
+const inter = Inter({
   subsets: ['latin'],
-  variable: '--font-space-grotesk',
+  variable: '--font-inter',
 });
-const merriweather = Merriweather({
+
+const playfairDisplay = Playfair_Display({
   subsets: ['latin'],
-  weight: ['300', '400', '700'],
-  variable: '--font-merriweather',
+  variable: '--font-playfair',
 });
+
+const lora = Lora({
+  subsets: ['latin'],
+  variable: '--font-lora',
+});
+
+const themeScript = `(function(){var storedTheme=localStorage.getItem('ainkwell:theme');var prefersDark=window.matchMedia('(prefers-color-scheme:dark)').matches;if(storedTheme==='dark'||(storedTheme!=='light'&&prefersDark)){document.documentElement.classList.add('dark')}})()`;
 
 export const metadata: Metadata = {
   title: 'Ainkwell',
-  description: 'Project base with Next.js and Firebase placeholders',
+  description: 'Open-source local-first writing app starter with Next.js',
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{
   children: ReactNode;
-}>): JSX.Element {
+}>): ReactElement {
   return (
-    <html lang="en">
-      <body
-        className={`${inter.variable} ${spaceGrotesk.variable} ${merriweather.variable} font-body antialiased`}
-      >
-        <FirebaseClientProvider>{children}</FirebaseClientProvider>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${inter.variable} ${playfairDisplay.variable} ${lora.variable}`}
+    >
+      <body suppressHydrationWarning className="font-body antialiased">
+        <Script id="theme-init" strategy="beforeInteractive">
+          {themeScript}
+        </Script>
+        {children}
+        <ThemeToggle />
       </body>
     </html>
   );
