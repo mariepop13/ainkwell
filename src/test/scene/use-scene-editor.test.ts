@@ -49,6 +49,7 @@ const createServiceDouble = (options: {
     options.loadSceneResult ??
     ({
       state: 'ready',
+      projectLanguage: 'en',
       scene: createScene(),
       previousSceneId: null,
       nextSceneId: 'scene-2',

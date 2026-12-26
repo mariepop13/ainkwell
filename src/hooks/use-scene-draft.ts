@@ -54,6 +54,8 @@ export function useSceneDraft({
 
       if (result.state === 'success') {
         onDraftReady(result.draft);
+      } else if (result.state === 'incomplete') {
+        setGenerateError('The draft reached the output limit. Your manuscript was not changed.');
       } else if (result.state === 'no-api-key') {
         setGenerateError('Set your OpenRouter API key in workspace AI settings.');
       } else {

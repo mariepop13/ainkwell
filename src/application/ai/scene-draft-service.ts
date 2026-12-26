@@ -35,7 +35,8 @@ function buildUserPrompt(request: SceneDraftRequest): string {
     `Synopsis: ${request.synopsis}`,
     `Beats:\n${beatLines}`,
     '',
-    `Write the full scene in ${request.language}.`,
+    `Write the scene in ${request.language}.`,
+    'Follow any explicit length in the synopsis, cover the listed beats in order within that length, and end the scene cleanly.',
   ].join('\n');
 }
 
@@ -43,28 +44,16 @@ function stripCodeFences(text: string): string {
   return text.replace(/^```[\w]*\n?/m, '').replace(/\n?```$/m, '').trim();
 }
 
-function extractDraft(body: unknown): string | null {
-  if (
-    typeof body === 'object' &&
-    body !== null &&
-    'choices' in body &&
-    Array.isArray((body as Record<string, unknown>).choices)
-  ) {
-    const choices = (body as { choices: unknown[] }).choices;
-    const first = choices[0];
-    if (
-      typeof first === 'object' &&
-      first !== null &&
-      'message' in first &&
-      typeof (first as { message: unknown }).message === 'object'
-    ) {
-      const message = (first as { message: Record<string, unknown> }).message;
-      if (typeof message.content === 'string') {
-        return message.content;
-      }
-    }
-  }
-  return null;
+function extractDraftChoice(body: unknown): { content: string | null; finishReason: unknown } | null {
+  if (!body || typeof body !== 'object' || !('choices' in body) || !Array.isArray(body.choices)) return null;
+
+  const choice: unknown = body.choices[0];
+  if (!choice || typeof choice !== 'object') return null;
+
+  const message = 'message' in choice ? choice.message : null;
+  const content = message && typeof message === 'object' && 'content' in message &&
+    typeof message.content === 'string' ? message.content : null;
+  return { content, finishReason: 'finish_reason' in choice ? choice.finish_reason : undefined };
 }
 
 export class SceneDraftService {
@@ -102,13 +91,17 @@ export class SceneDraftService {
       }
 
       const body: unknown = await response.json();
-      const raw = extractDraft(body);
+      const choice = extractDraftChoice(body);
+      if (choice?.finishReason === 'length') {
+        return { state: 'incomplete' };
+      }
 
-      if (!raw) {
+      const draft = choice?.content ? stripCodeFences(choice.content) : '';
+      if (!draft) {
         return { state: 'api-error', message: 'Unexpected response format from API.' };
       }
 
-      return { state: 'success', draft: stripCodeFences(raw) };
+      return { state: 'success', draft };
     } catch {
       return { state: 'api-error', message: 'Network error. Check your connection.' };
     }
