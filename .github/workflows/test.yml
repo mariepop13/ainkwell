@@ -10,17 +10,20 @@ on:
   pull_request:
     branches: [ main, develop ]
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 20.x
+          node-version: 24.x
           cache: 'npm'
 
       - name: Install dependencies
@@ -35,11 +38,11 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 20.x
+          node-version: 24.x
           cache: 'npm'
 
       - name: Install dependencies
@@ -54,28 +57,44 @@ jobs:
         env:
           CI: true
 
+      - name: Report coverage in GitHub
+        run: |
+          node --input-type=commonjs <<'NODE'
+          const { appendFileSync, readFileSync } = require('node:fs');
+          const { total } = JSON.parse(readFileSync('coverage/coverage-summary.json', 'utf8'));
+          const rows = ['## Unit test coverage', '', '| Metric | Covered | Total | Percent |', '| --- | ---: | ---: | ---: |'];
+          for (const metric of ['statements', 'branches', 'functions', 'lines']) {
+            const value = total[metric];
+            if (![value?.covered, value?.total, value?.pct].every(Number.isFinite)) {
+              throw new Error('Invalid coverage metric: ' + metric);
+            }
+            rows.push('| ' + metric + ' | ' + value.covered + ' | ' + value.total + ' | ' + value.pct + '% |');
+          }
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, rows.join('\n') + '\n');
+          NODE
+
       - name: Upload coverage artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: coverage-report
-          path: ./coverage/coverage-final.json
-          retention-days: 1
-          if-no-files-found: warn
+          path: ./coverage/
+          retention-days: 14
+          if-no-files-found: error
 
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 20.x
+          node-version: 24.x
           cache: 'npm'
 
       - name: Cache Next.js build
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: .next/cache
           key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**/*.{ts,tsx}') }}
@@ -88,22 +107,3 @@ jobs:
         run: npm run build
         env:
           CI: true
-
-  coverage:
-    runs-on: ubuntu-latest
-    needs: [test]
-
-    steps:
-      - name: Download coverage artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: coverage-report
-          path: ./coverage
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
-        with:
-          files: ./coverage/coverage-final.json
-          flags: unittests
-          name: codecov-umbrella
-          fail_ci_if_error: false
