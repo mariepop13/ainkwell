@@ -5,7 +5,7 @@ import { changedSceneEdits, readSceneEdits } from '@/domain/scene/scene-edits';
 import type { SaveSceneInput, SceneBeat, SceneEditFields } from '@/domain/scene/schemas';
 import type { Scene, SceneStatus } from '@/domain/scene/types';
 
-import { readSceneDraft, recoverSceneDraft, writeSceneDraft } from './scene-draft-storage';
+import { readSceneDraft, writeSceneDraft } from './scene-draft-storage';
 
 export type SceneEditorLoadState =
   | 'loading'
@@ -163,7 +163,7 @@ function persistDraft(runtime: SceneRuntimeRefs, isDirty: boolean): void {
   if (!scene || !base) return;
 
   const identity = { projectId: scene.projectId, sceneId: scene.id };
-  const stored = writeSceneDraft(identity, isDirty ? { base, draft: readRuntimeEdits(runtime) } : null);
+  const stored = writeSceneDraft(identity, { base, draft: readRuntimeEdits(runtime), baseUpdatedAt: scene.updatedAt }, isDirty);
   assignRef(runtime.draftStoredRef, isDirty && stored);
 }
 
@@ -186,12 +186,12 @@ export const applyLoadedScene = (input: ApplyLoadedInput): void => {
   const { runtimeRefs, replaceViewState, scene, projectLanguage, previousSceneId, nextSceneId } = input;
 
   const stored = readSceneEdits(scene);
-  const recovery = readSceneDraft({ projectId: scene.projectId, sceneId: scene.id });
-  const { base, draft: edits } = recoverSceneDraft(stored, recovery);
+  const recovery = readSceneDraft({ projectId: scene.projectId, sceneId: scene.id }, stored, scene.updatedAt);
+  const edits = recovery?.draft ?? stored;
   const isDirty = Object.keys(changedSceneEdits(edits, stored)).length > 0;
 
   assignRef(runtimeRefs.sceneRef, scene);
-  assignRef(runtimeRefs.baseRef, base);
+  assignRef(runtimeRefs.baseRef, stored);
   applyRuntimeEdits(runtimeRefs, edits);
   assignRef(runtimeRefs.isDirtyRef, isDirty);
   if (recovery) persistDraft(runtimeRefs, isDirty);
