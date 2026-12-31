@@ -13,15 +13,18 @@ const sceneDraftSchema = z.object({
 type SceneDraft = z.infer<typeof sceneDraftSchema>;
 type DraftIdentity = { projectId: string; sceneId: string };
 type StorageArea = 'localStorage' | 'sessionStorage';
+export type RecoveredDraftSource = { area: StorageArea; key: string; value: string };
+type StoredDraft = { entry: SceneDraft; source: RecoveredDraftSource };
 
 function storageKey({ projectId, sceneId }: DraftIdentity): string {
   return `ainkwell:scene-draft:v1:${encodeURIComponent(projectId)}:${encodeURIComponent(sceneId)}`;
 }
 
-function readDraft(area: StorageArea, key: string): SceneDraft | null {
+function readDraft(area: StorageArea, key: string): StoredDraft | null {
   try {
     const raw = window[area].getItem(key);
-    return raw === null ? null : sceneDraftSchema.parse(JSON.parse(raw));
+    if (raw === null) return null;
+    return { entry: sceneDraftSchema.parse(JSON.parse(raw)), source: { area, key, value: raw } };
   } catch {
     return null;
   }
@@ -65,31 +68,42 @@ function sceneKeys(area: StorageArea, identity: DraftIdentity): string[] {
 export function readSceneDrafts(identity: DraftIdentity, saved: SceneEditFields, updatedAt: string): {
   current: SceneDraft | null;
   alternatives: SceneEditFields[];
+  source: RecoveredDraftSource | null;
 } {
-  const pending: SceneDraft[] = [];
+  const pending: StoredDraft[] = [];
   for (const area of ['sessionStorage', 'localStorage'] as const) {
     for (const key of sceneKeys(area, identity)) {
-      const entry = readDraft(area, key);
-      if (entry && !matches(entry.draft, saved)
-        && !pending.some(other => other.baseUpdatedAt === entry.baseUpdatedAt && matches(other.draft, entry.draft))) {
-        pending.push(entry);
+      const record = readDraft(area, key);
+      if (!record || matches(record.entry.draft, saved)) continue;
+      const { entry } = record;
+      if (!pending.some(other => other.entry.baseUpdatedAt === entry.baseUpdatedAt && matches(other.entry.draft, entry.draft))) {
+        pending.push(record);
       }
     }
   }
-  const candidates = pending.filter(entry => isCurrent(entry, saved, updatedAt));
-  const current = candidates.length === 1 ? candidates[0] : null;
-  return { current, alternatives: pending.filter(entry => entry !== current).map(entry => entry.draft) };
+  const candidates = pending.filter(({ entry }) => isCurrent(entry, saved, updatedAt));
+  const selected = candidates.length === 1 ? candidates[0] : null;
+  return {
+    current: selected?.entry ?? null,
+    source: selected?.source ?? null,
+    alternatives: pending.filter(record => record !== selected).map(({ entry }) => entry.draft),
+  };
 }
 
-function clearMatchingDraft(identity: DraftIdentity, entry: SceneDraft & { baseUpdatedAt: string }): void {
-  const [revision, legacy] = revisionKeys(identity, entry.baseUpdatedAt);
+export function clearRecoveredDraft({ area, key, value }: RecoveredDraftSource): void {
+  try {
+    const storage = window[area];
+    if (storage.getItem(key) === value) storage.removeItem(key);
+  } catch {
+    return;
+  }
+}
+
+function clearMatchingDraft(key: string, entry: SceneDraft & { baseUpdatedAt: string }): void {
   for (const area of ['localStorage', 'sessionStorage'] as const) {
-    for (const key of sceneKeys(area, identity)) {
-      if (key !== legacy && key !== revision && !key.startsWith(revision + ':editor:')) continue;
-      const pending = readDraft(area, key);
-      if (pending && isCurrent(pending, entry.base, entry.baseUpdatedAt) && matches(pending.draft, entry.draft)) {
-        updateDraft(area, key, null);
-      }
+    const record = readDraft(area, key);
+    if (record && isCurrent(record.entry, entry.base, entry.baseUpdatedAt) && matches(record.entry.draft, entry.draft)) {
+      clearRecoveredDraft(record.source);
     }
   }
 }
@@ -99,14 +113,14 @@ let documentEditorId: string | undefined;
 export function writeSceneDraft(
   identity: DraftIdentity, entry: SceneDraft & { baseUpdatedAt: string }, isDirty: boolean, editorId?: string,
 ): boolean {
-  if (!isDirty) {
-    clearMatchingDraft(identity, entry);
-    return false;
-  }
-
   const [revision] = revisionKeys(identity, entry.baseUpdatedAt);
   const writer = editorId ?? (documentEditorId ??= generateProjectId());
   const key = revision + ':editor:' + encodeURIComponent(writer);
+  if (!isDirty) {
+    clearMatchingDraft(key, entry);
+    return false;
+  }
+
   if (updateDraft('localStorage', key, entry)) {
     updateDraft('sessionStorage', key, null);
     return true;
