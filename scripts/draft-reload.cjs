@@ -136,6 +136,96 @@ async function checkStaleDraft(page, sceneUrl, entry) {
 
   await page.goto(sceneUrl);
   assert.equal(await page.getByLabel('Markdown content').inputValue(), draft);
-  assert.equal(await page.evaluate(key => localStorage.getItem(key), entry[0]), null);
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), entry[0]), stale);
   assert.equal(await storedContent(page), draft);
 }
+
+test('a stale tab keeps its own text without replacing the current revision draft', async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  await context.route('**/*', route =>
+    new URL(route.request().url()).origin === origin ? route.continue() : route.abort()
+  );
+  const oldTab = await context.newPage();
+  const oldEditor = await openScene(oldTab);
+  await oldEditor.fill(saved);
+  await oldTab.getByText(/^Saved at /).waitFor();
+  assert.equal(await storedContent(oldTab), saved);
+
+  const currentTab = await context.newPage();
+  const sceneUrl = oldTab.url();
+  await currentTab.goto(sceneUrl);
+  const currentEditor = currentTab.getByLabel('Markdown content');
+  const revisionTwo = 'Le phare brille sur la baie.';
+  const currentPending = revisionTwo + ' Une barque traverse la lumière.';
+  const stalePending = saved + ' Un navire quitte le port.';
+  await currentEditor.fill(revisionTwo);
+  await currentTab.getByText(/^Saved at /).waitFor();
+  assert.equal(await storedContent(currentTab), revisionTwo);
+
+  const now = Date.now();
+  await currentTab.clock.install({ time: now });
+  await currentTab.clock.pauseAt(now + 60000);
+  await currentEditor.fill(currentPending);
+  await currentTab.getByText('Unsaved changes').waitFor();
+  await oldTab.bringToFront();
+  await oldEditor.fill(stalePending);
+  await oldTab.getByRole('link', { name: 'Back to workspace' }).click();
+  await oldTab.getByRole('alert').filter({ hasText: /Another tab changed the same scene field/ }).waitFor();
+  assert.equal(await oldEditor.inputValue(), stalePending);
+  assert.equal(await storedContent(currentTab), revisionTwo);
+
+  currentTab.once('dialog', dialog => dialog.accept());
+  await currentTab.reload();
+  await currentTab.clock.resume();
+  assert.equal(await currentEditor.inputValue(), currentPending);
+  await currentTab.getByText(/^Saved at /).waitFor();
+  assert.equal(await storedContent(currentTab), currentPending);
+  const otherDrafts = await currentTab.evaluate(() => Object.keys(localStorage)
+    .filter(key => key.startsWith('ainkwell:scene-draft:'))
+    .map(key => JSON.parse(localStorage.getItem(key)).draft.content));
+  assert.deepEqual(otherDrafts, [stalePending]);
+});
+
+test('two tabs on the same revision offer both drafts without choosing one', async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 475, height: 638 } });
+  await context.route('**/*', route =>
+    new URL(route.request().url()).origin === origin ? route.continue() : route.abort()
+  );
+  const first = await context.newPage();
+  const firstEditor = await openScene(first);
+  await firstEditor.fill(saved);
+  await first.getByText(/^Saved at /).waitFor();
+  const second = await context.newPage();
+  const sceneUrl = first.url();
+  await second.goto(sceneUrl);
+  const secondEditor = second.getByLabel('Markdown content');
+  await secondEditor.waitFor();
+
+  for (const page of [first, second]) {
+    const now = Date.now();
+    await page.clock.install({ time: now });
+    await page.clock.pauseAt(now + 60000);
+  }
+  const other = saved + ' Une barque traverse le port.';
+  await firstEditor.fill(draft);
+  await first.getByText('Unsaved changes').waitFor();
+  await secondEditor.fill(other);
+  await second.getByText('Unsaved changes').waitFor();
+  assert.equal(await storedContent(second), saved);
+
+  second.once('dialog', dialog => dialog.accept());
+  await second.reload();
+  await second.clock.resume();
+  const editor = second.getByLabel('Markdown content');
+  assert.equal(await editor.inputValue(), saved);
+  await second.getByText('Recovered drafts (2)', { exact: true }).click();
+  const copies = await Promise.all([1, 2].map(index =>
+    second.getByLabel('Draft ' + index, { exact: true }).inputValue()
+  ));
+  assert.deepEqual(copies.sort(), [draft, other].sort());
+  assert.equal(await storedContent(second), saved);
+});

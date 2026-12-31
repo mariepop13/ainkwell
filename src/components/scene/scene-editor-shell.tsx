@@ -336,6 +336,25 @@ const SceneEditorLoadedView = memo(function SceneEditorLoadedView(props: SceneEd
         onRetrySave={props.sceneEditor.retrySave}
       />
 
+      {!!props.sceneEditor.recoveryDrafts?.length && (
+        <details className="rounded-xl border border-border p-4">
+          <summary className="cursor-pointer font-medium">
+            Recovered drafts ({props.sceneEditor.recoveryDrafts.length})
+          </summary>
+          <p className="mt-2 text-sm">These copies are read-only. Copy the text you want to keep into the editor.</p>
+          {props.sceneEditor.recoveryDrafts.map((copy, index) => (
+            <div className="mt-3 space-y-1" key={index}>
+              <label className="block text-sm font-medium" htmlFor={`recovery-copy-${index}`}>Draft {index + 1}</label>
+              <textarea id={`recovery-copy-${index}`} className="w-full rounded border bg-background p-2"
+                readOnly rows={3} value={copy.content} />
+              {copy.synopsis && <p className="break-words text-sm">Synopsis: {copy.synopsis}</p>}
+              <p className="text-sm">Status: {copy.status}</p>
+              {copy.beats.map((beat) => <p className="break-words text-sm" key={beat.id}>{beat.type}: {beat.content}</p>)}
+            </div>
+          ))}
+        </details>
+      )}
+
       <SessionTimerConnector
         onStart={props.onSessionStart}
         onStop={props.onSessionStop}

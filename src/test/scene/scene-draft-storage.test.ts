@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { readSceneDraft, writeSceneDraft } from '@/hooks/scene-draft-storage';
+import { readSceneDrafts, writeSceneDraft } from '@/hooks/scene-draft-storage';
+
+const readSceneDraft = (...args: Parameters<typeof readSceneDrafts>) => readSceneDrafts(...args).current;
 
 const identity = { projectId: 'project-1', sceneId: 'scene-1' };
 const baseUpdatedAt = '2026-12-30T14:00:00.000Z';
@@ -37,7 +39,7 @@ describe('scene draft storage', () => {
     writeSceneDraft(identity, entry, true);
 
     expect(readSceneDraft(identity, base, '2026-12-30T14:01:00.000Z')).toBeNull();
-    expect(window.localStorage.length).toBe(0);
+    expect(readSceneDraft(identity, base, baseUpdatedAt)).toEqual(entry);
   });
 
   it('keeps another editor’s pending text based on the newly saved revision', () => {
@@ -47,4 +49,46 @@ describe('scene draft storage', () => {
 
     expect(readSceneDraft(identity, base, baseUpdatedAt)).toEqual(entry);
   });
+});
+
+it('retains the current pending draft when a stale editor writes afterward', () => {
+  const current = {
+    base: { ...base, content: 'New saved revision' },
+    draft: { ...base, content: 'New pending paragraph' },
+    baseUpdatedAt: '2026-12-30T14:05:00.000Z',
+  };
+
+  writeSceneDraft(identity, current, true);
+  writeSceneDraft(identity, entry, true);
+
+  expect(readSceneDraft(identity, current.base, current.baseUpdatedAt)).toEqual(current);
+  expect(readSceneDraft(identity, base, baseUpdatedAt)).toEqual(entry);
+  writeSceneDraft(identity, { ...entry, draft: base }, false);
+  expect(readSceneDraft(identity, current.base, current.baseUpdatedAt)).toEqual(current);
+});
+
+it('keeps both pending texts when two editors write against the same revision', () => {
+  const second = { ...entry, draft: { ...base, content: 'Other pending paragraph' } };
+
+  writeSceneDraft(identity, entry, true, 'editor-one');
+  writeSceneDraft(identity, second, true, 'editor-two');
+
+  const recovered = readSceneDrafts(identity, base, baseUpdatedAt);
+  expect(recovered.current).toBeNull();
+  expect(recovered.alternatives.map(copy => copy.content)).toEqual(
+    expect.arrayContaining(['Pending', 'Other pending paragraph']),
+  );
+});
+
+it('stages drafts when the browser does not expose randomUUID', async () => {
+  vi.resetModules();
+  vi.stubGlobal('crypto', {});
+  try {
+    const storage = await import('@/hooks/scene-draft-storage');
+
+    expect(storage.writeSceneDraft(identity, entry, true)).toBe(true);
+    expect(storage.readSceneDrafts(identity, base, baseUpdatedAt).current).toEqual(entry);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
