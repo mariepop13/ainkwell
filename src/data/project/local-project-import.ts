@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { bibleStorageSchema } from '@/domain/bible/schemas';
+import { importCopyTitle } from '@/domain/project/import-title';
 import { MissingCodexLinkReferenceError } from '@/domain/project/import-error';
 import {
   legacyProjectStorageSchema,
@@ -31,15 +32,14 @@ function validateUniqueIds(records: Array<{ id: string }>): void {
   }
 }
 
-function cloneProject(project: WritingProject, projectId: string): WritingProject {
+function cloneProject(project: WritingProject, projectId: string, title: string): WritingProject {
   for (const [key, chapter] of Object.entries(project.chapters)) {
     if (chapter.id !== key) throw new Error('Imported chapter ID does not match its key.');
   }
-  const suffix = ' (imported)';
   return writingProjectSchema.parse({
     ...project,
     id: projectId,
-    title: `${project.title.slice(0, 120 - suffix.length).trimEnd()}${suffix}`,
+    title,
     scenes: Object.fromEntries(Object.entries(project.scenes).map(([id, scene]) => [
       id, { ...scene, projectId },
     ])),
@@ -142,8 +142,9 @@ export function importProjectToStorage(storage: Storage, data: ProjectExport): v
   const parsed = projectExportSchema.parse(data);
   const projectId = generateProjectId();
   const { bible, sessions } = prepareAuxiliaryData(parsed, projectId);
-  const importedProject = cloneProject(parsed.project, projectId);
   const existing = readImportStorage(storage);
+  const title = importCopyTitle(parsed.project.title, existing.storage.projects.map(project => project.title));
+  const importedProject = cloneProject(parsed.project, projectId, title);
   const sessionRaw = storage.getItem(WRITING_SESSION_STORAGE_KEY);
   const sessionStorage = sessionStorageSchema.parse(sessionRaw === null ? { version: 1 } : JSON.parse(sessionRaw));
   const occupied = existing.storage.projects.some(({ id }) => id === projectId)
