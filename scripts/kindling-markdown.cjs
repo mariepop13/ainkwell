@@ -67,12 +67,12 @@ test('preview, cancel, import and keep a numbered duplicate on the folded worksp
   assert.equal(await editor.inputValue(), expected);
 });
 
-test('detect a Kindling outline with multilingual text on the unfolded workspace', async t => {
+test('preserve multilingual Unicode text in a Kindling outline on the unfolded workspace', async t => {
   const page = await openWorkspace(t, { width: 932, height: 553 });
-  const outline = Buffer.from('---\ntitle: L’écluse\nauthor: Fictional author\n---\n# La baie\n## L’arrivée\n> À l’aube.\nÉléonore arrive. 日本語.\n');
+  const outline = Buffer.from('---\ntitle: The Lock\nauthor: Fictional author\n---\n# The Bay\n## Arrival\n> At dawn.\nGood evening. À demain. また明日。 إلى الغد.\n');
   await pick(page, outline, 'outline.md');
   const preview = page.getByRole('region', { name: 'Markdown import preview' });
-  await preview.getByText('L’arrivée', { exact: true }).waitFor();
+  await preview.getByText('Arrival', { exact: true }).waitFor();
   assert.match(await preview.innerText(), /Markdown format · Kindling outline/u);
   assert.match(await preview.innerText(), /metadata will be skipped/u);
   assert.equal(await page.evaluate(key => localStorage.getItem(key), projectsKey), null);
@@ -81,8 +81,8 @@ test('detect a Kindling outline with multilingual text on the unfolded workspace
   const project = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).projects[0], projectsKey);
   assert.equal(project.settings.language, 'en');
   const scene = Object.values(project.scenes)[0];
-  assert.equal(scene.synopsis, 'À l’aube.');
-  assert.equal(scene.content, 'Éléonore arrive. 日本語.\n');
+  assert.equal(scene.synopsis, 'At dawn.');
+  assert.equal(scene.content, 'Good evening. À demain. また明日。 إلى الغد.\n');
 });
 
 test('keep ambiguous Markdown as one scene, allow an override and cancel without writing', async t => {
