@@ -10,6 +10,8 @@ import type { SceneEditorServicePort } from '@/application/scene/scene-editor-se
 import type { SceneBeat, SceneEditFields } from '@/domain/scene/schemas';
 import type { Scene, SceneStatus } from '@/domain/scene/types';
 
+import type { RecoveredDraftSource } from './scene-draft-storage';
+
 import {
   applyLoadedScene,
   applySaveFailure,
@@ -83,6 +85,7 @@ function useRuntimeRefs(): SceneRuntimeRefs {
   const sceneRef = useRef<Scene | null>(null);
   const baseRef = useRef<SceneEditFields | null>(null);
   const draftStoredRef = useRef(false);
+  const recoveredDraftRef = useRef<RecoveredDraftSource | null>(null);
   const contentRef = useRef<string>('');
   const statusRef = useRef<SceneStatus>('draft');
   const synopsisRef = useRef<string>('');
@@ -100,6 +103,7 @@ function useRuntimeRefs(): SceneRuntimeRefs {
       sceneRef,
       baseRef,
       draftStoredRef,
+      recoveredDraftRef,
       contentRef,
       statusRef,
       synopsisRef,

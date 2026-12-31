@@ -5,7 +5,7 @@ import { changedSceneEdits, readSceneEdits } from '@/domain/scene/scene-edits';
 import type { SaveSceneInput, SceneBeat, SceneEditFields } from '@/domain/scene/schemas';
 import type { Scene, SceneStatus } from '@/domain/scene/types';
 
-import { readSceneDrafts, writeSceneDraft } from './scene-draft-storage';
+import { clearRecoveredDraft, readSceneDrafts, writeSceneDraft, type RecoveredDraftSource } from './scene-draft-storage';
 
 export type SceneEditorLoadState =
   | 'loading'
@@ -35,6 +35,7 @@ export type SceneRuntimeRefs = {
   sceneRef: MutableRefObject<Scene | null>;
   baseRef: MutableRefObject<SceneEditFields | null>;
   draftStoredRef: MutableRefObject<boolean>;
+  recoveredDraftRef: MutableRefObject<RecoveredDraftSource | null>;
   contentRef: MutableRefObject<string>;
   statusRef: MutableRefObject<SceneStatus>;
   synopsisRef: MutableRefObject<string>;
@@ -124,6 +125,7 @@ export const clearAutosaveTimeout = (
 
 export const resetRuntimeRefs = (runtimeRefs: SceneRuntimeRefs): void => {
   assignRef(runtimeRefs.sceneRef, null);
+  assignRef(runtimeRefs.recoveredDraftRef, null);
   assignRef(runtimeRefs.baseRef, null);
   assignRef(runtimeRefs.draftStoredRef, false);
   assignRef(runtimeRefs.contentRef, '');
@@ -188,12 +190,13 @@ export const applyLoadedScene = (input: ApplyLoadedInput): void => {
   const { runtimeRefs, replaceViewState, scene, projectLanguage, previousSceneId, nextSceneId } = input;
 
   const stored = readSceneEdits(scene);
-  const { current: recovery, alternatives } = readSceneDrafts({ projectId: scene.projectId, sceneId: scene.id }, stored, scene.updatedAt);
+  const { current: recovery, source, alternatives } = readSceneDrafts({ projectId: scene.projectId, sceneId: scene.id }, stored, scene.updatedAt);
   const edits = recovery?.draft ?? stored;
   const isDirty = Object.keys(changedSceneEdits(edits, stored)).length > 0;
 
   assignRef(runtimeRefs.sceneRef, scene);
   assignRef(runtimeRefs.baseRef, stored);
+  assignRef(runtimeRefs.recoveredDraftRef, source);
   applyRuntimeEdits(runtimeRefs, edits);
   assignRef(runtimeRefs.isDirtyRef, isDirty);
   if (recovery) persistDraft(runtimeRefs, isDirty);
@@ -255,6 +258,11 @@ export const applySaveSuccess = (input: SaveSuccessInput): void => {
   applyRuntimeEdits(runtimeRefs, edits);
   assignRef(runtimeRefs.isDirtyRef, isDirty);
   persistDraft(runtimeRefs, isDirty);
+  const source = runtimeRefs.recoveredDraftRef.current;
+  if (source && (!isDirty || runtimeRefs.draftStoredRef.current)) {
+    clearRecoveredDraft(source);
+    assignRef(runtimeRefs.recoveredDraftRef, null);
+  }
   if (previousScene && payload.base && (!isDirty || runtimeRefs.draftStoredRef.current)
     && (!isDirty || previousScene.updatedAt !== savedScene.updatedAt)) {
     writeSceneDraft(

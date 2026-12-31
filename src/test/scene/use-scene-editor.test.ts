@@ -6,6 +6,8 @@ import type {
   SceneEditorServicePort,
   SceneLoadResult,
 } from '@/application/scene/scene-editor-service';
+import { readSceneEdits } from '@/domain/scene/scene-edits';
+import { readSceneDrafts, writeSceneDraft } from '@/hooks/scene-draft-storage';
 import type { Scene } from '@/domain/scene/types';
 import { useSceneEditor } from '@/hooks/use-scene-editor';
 
@@ -246,6 +248,56 @@ describe('useSceneEditor autosave behavior', () => {
     });
     await flushAsyncState();
     expect(saveScene).toHaveBeenCalledTimes(1);
+  });
+});
+
+async function openWithRecoveredDraft(saveScene?: SceneEditorServicePort['saveScene']) {
+  const scene = createScene();
+  const identity = { projectId: scene.projectId, sceneId: scene.id };
+  const base = readSceneEdits(scene);
+  const entry = { base, draft: { ...base, content: 'Recovered X' }, baseUpdatedAt: scene.updatedAt };
+  writeSceneDraft(identity, entry, true, 'original-editor');
+  const { source } = readSceneDrafts(identity, base, scene.updatedAt);
+  if (!source) throw new Error('Expected a source for the recovered fixture.');
+  const service = createServiceDouble({ saveScene });
+  const hook = renderHook(() => useSceneEditor({ ...identity, service }));
+  await waitFor(() => expect(hook.result.current.content).toBe('Recovered X'));
+  act(() => hook.result.current.setContent('Edited Y'));
+  return { ...hook, source, entry };
+}
+
+describe('cleanup of an automatically recovered draft', () => {
+  it('removes the exact recovered copy after saving edited text', async () => {
+    const { result, source } = await openWithRecoveredDraft();
+
+    await act(async () => { await result.current.retrySave(); });
+
+    expect(result.current.content).toBe('Edited Y');
+    expect(result.current.isDirty).toBe(false);
+    expect(window.localStorage.getItem(source.key)).toBeNull();
+  });
+
+  it('keeps an original copy changed by another editor, even when its text matches the save', async () => {
+    const { result, source, entry } = await openWithRecoveredDraft();
+    const changed = JSON.stringify({ ...entry, draft: { ...entry.draft, content: 'Edited Y' } });
+    window.localStorage.setItem(source.key, changed);
+
+    await act(async () => { await result.current.retrySave(); });
+
+    expect(result.current.isDirty).toBe(false);
+    expect(window.localStorage.getItem(source.key)).toBe(changed);
+  });
+
+  it('keeps both the recovered copy and the edited text after save failure', async () => {
+    const rejectSave = vi.fn().mockRejectedValue(new Error('Disk full'));
+    const { result, source } = await openWithRecoveredDraft(rejectSave);
+
+    await act(async () => { await result.current.retrySave(); });
+
+    expect(result.current.isDirty).toBe(true);
+    expect(result.current.saveError).toBe('Unable to save scene. Retry.');
+    expect(window.localStorage.getItem(source.key)).toBe(source.value);
+    expect(result.current.content).toBe('Edited Y');
   });
 });
 

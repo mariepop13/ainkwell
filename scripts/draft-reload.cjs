@@ -229,3 +229,46 @@ test('two tabs on the same revision offer both drafts without choosing one', asy
   assert.deepEqual(copies.sort(), [draft, other].sort());
   assert.equal(await storedContent(second), saved);
 });
+
+test('saving edited text retires only the original recovered draft', async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  await context.route('**/*', route =>
+    new URL(route.request().url()).origin === origin ? route.continue() : route.abort()
+  );
+  const page = await context.newPage();
+  const editor = await openScene(page);
+  const recovered = 'Un hibou en papier.';
+  const edited = 'Deux hérons en carton.';
+  await editor.fill(saved);
+  await page.getByText(/^Saved at /).waitFor();
+
+  const deferAutosave = () => {
+    const schedule = window.setTimeout.bind(window);
+    window.setTimeout = (callback, delay, ...args) => schedule(callback, delay === 800 ? 60000 : delay, ...args);
+  };
+  await context.addInitScript(deferAutosave);
+  await page.evaluate(deferAutosave);
+  await editor.fill(recovered);
+  await page.getByText('Unsaved changes').waitFor();
+  const key = await page.evaluate(() => Object.keys(localStorage).find(item => item.startsWith('ainkwell:scene-draft:')));
+  assert.ok(key);
+  assert.equal(await storedContent(page), saved);
+
+  const sceneUrl = page.url();
+  page.once('dialog', dialog => dialog.accept());
+  await page.reload();
+  await page.getByText('Unsaved changes').waitFor();
+  assert.equal(await editor.inputValue(), recovered);
+  await editor.fill(edited);
+  assert.equal(await storedContent(page), saved);
+  await page.getByRole('link', { name: 'Back to workspace' }).click();
+  await page.waitForURL(url => url.href !== sceneUrl);
+  assert.equal(await storedContent(page), edited);
+
+  await page.goto(sceneUrl);
+  assert.equal(await editor.inputValue(), edited);
+  assert.equal(await page.evaluate(original => localStorage.getItem(original), key), null);
+  assert.equal(await page.getByText(/Recovered drafts/).count(), 0);
+});
