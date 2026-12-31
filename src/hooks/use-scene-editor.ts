@@ -48,6 +48,7 @@ export type UseSceneEditorResult = {
   isSaving: boolean;
   saveError: string | null;
   lastSavedAt: string | null;
+  recoveryDrafts?: SceneViewState['recoveryDrafts'];
   previousSceneId: string | null;
   nextSceneId: string | null;
   loadState: SceneEditorLoadState;
@@ -392,6 +393,7 @@ export function useSceneEditor(input: UseSceneEditorInput): UseSceneEditorResult
     isSaving: viewState.isSaving,
     saveError: viewState.saveError,
     lastSavedAt: viewState.lastSavedAt,
+    recoveryDrafts: viewState.recoveryDrafts,
     previousSceneId: viewState.previousSceneId,
     nextSceneId: viewState.nextSceneId,
     loadState: viewState.loadState,

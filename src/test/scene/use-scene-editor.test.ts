@@ -99,6 +99,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.clearAllMocks();
   window.sessionStorage.clear();
+  window.localStorage.clear();
 });
 
 describe('useSceneEditor autosave behavior', () => {
@@ -136,15 +137,16 @@ describe('useSceneEditor autosave behavior', () => {
     await act(async () => { await reopened.result.current.retrySave(); });
     expect(reopened.result.current.isDirty).toBe(false);
     expect(window.sessionStorage.length).toBe(0);
+    expect(window.localStorage.length).toBe(0);
   });
 
-  it('saves immediately on browser history navigation if session storage is unavailable', async () => {
+  it('saves immediately on browser history navigation if both draft stores are unavailable', async () => {
     const service = createServiceDouble({});
     const { result } = renderHook(() => useSceneEditor({ projectId: 'demo-project', sceneId: 'scene-1', service }));
     await waitFor(() => expect(result.current.loadState).toBe('ready'));
-    const storage = vi.spyOn(window.sessionStorage, 'setItem').mockImplementation(() => {
-      throw new DOMException('Full storage', 'QuotaExceededError');
-    });
+    const failWrite = (): never => { throw new DOMException('Full storage', 'QuotaExceededError'); };
+    const persistent = vi.spyOn(window.localStorage, 'setItem').mockImplementation(failWrite);
+    const session = vi.spyOn(window.sessionStorage, 'setItem').mockImplementation(failWrite);
 
     try {
       act(() => result.current.setContent('Pending words'));
@@ -155,7 +157,8 @@ describe('useSceneEditor autosave behavior', () => {
       expect(service.saveScene).toHaveBeenCalledWith(expect.objectContaining({ content: 'Pending words' }));
       expect(result.current.isDirty).toBe(false);
     } finally {
-      storage.mockRestore();
+      persistent.mockRestore();
+      session.mockRestore();
     }
   });
 
