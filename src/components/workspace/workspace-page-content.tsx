@@ -8,6 +8,7 @@ import { ExportService } from '@/application/export/export-service';
 import { LocalProjectRepository } from '@/data/project/local-project-repository';
 import { MissingCodexLinkReferenceError } from '@/domain/project/import-error';
 import type { ProjectExport } from '@/domain/project/types';
+import { KindlingMarkdownImport } from '@/components/workspace/kindling-markdown-import';
 import { ProjectCard } from '@/components/workspace/project-card';
 import { ProjectForm, type ProjectFormValues } from '@/components/workspace/project-form';
 import type { WritingProject } from '@/domain/project/types';
@@ -260,6 +261,10 @@ export function WorkspacePageContent({
           <h2 className="text-2xl font-headline font-semibold">Projects</h2>
           <ImportProjectButton onSuccess={onImportProject} />
         </div>
+        <KindlingMarkdownImport existingTitles={projects.map(project => project.title)} onImport={async (data) => {
+          await new ExportService(new LocalProjectRepository()).importProjectJson(data);
+          onImportProject();
+        }} />
         <WorkspaceProjectList
           editingProjectId={editingProjectId}
           loading={loading}

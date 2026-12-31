@@ -578,6 +578,11 @@ export class LocalProjectRepository implements ProjectRepository {
     if (!storage) {
       throw new Error(browserOnlyRepositoryMessage);
     }
+    const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+    if (locks) {
+      await locks.request(`${PROJECT_STORAGE_KEY}:scene-save`, () => importProjectToStorage(storage, data));
+      return;
+    }
     importProjectToStorage(storage, data);
   }
 

@@ -429,6 +429,10 @@ describe('JSON import round trip', () => {
     await repository.importProject(data);
     const projects = await repository.list();
     expect(new Set(projects.map(({ id }) => id)).size).toBe(3);
+    expect(projects.map(project => project.title)).toEqual(expect.arrayContaining([
+      'Synthetic story (imported)', 'Synthetic story (imported 2)',
+    ]));
+    expect(await repository.exportProject(data.project.id)).toMatchObject({ project: data.project });
   });
 
   it('accepts null auxiliary data and bounds long titles', async () => {
